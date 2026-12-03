@@ -112,16 +112,36 @@
                     </td>
                     <td class="amount">@Model.WaterAmount.ToString("N0") đ</td>
                 </tr>
-                <tr>
-                    <td>Tiền rác</td>
-                    <td>Phí áp dụng trong kỳ</td>
-                    <td class="amount">@Model.GarbageFee.ToString("N0") đ</td>
-                </tr>
-                <tr>
-                    <td>Internet</td>
-                    <td>Phí áp dụng trong kỳ</td>
-                    <td class="amount">@Model.WifiFee.ToString("N0") đ</td>
-                </tr>
+                @if (Model.ServiceItems.Count == 0)
+                {
+                    <tr>
+                        <td>Dịch vụ định kỳ</td>
+                        <td class="text-muted">Không có dịch vụ định kỳ trong kỳ này</td>
+                        <td class="amount">0 đ</td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var serviceItem in Model.ServiceItems
+                        .OrderBy(item => item.ServiceNameSnapshot)
+                        .ThenBy(item => item.InvoiceServiceItemId))
+                    {
+                        <tr>
+                            <td>
+                                @serviceItem.ServiceNameSnapshot
+                                @if (!string.IsNullOrWhiteSpace(serviceItem.UnitNameSnapshot))
+                                {
+                                    <span class="text-muted small">(@serviceItem.UnitNameSnapshot)</span>
+                                }
+                            </td>
+                            <td>
+                                SL: @serviceItem.Quantity; miễn phí: @serviceItem.FreeQuantitySnapshot;
+                                tính phí: @serviceItem.BillableQuantity × @serviceItem.UnitPriceSnapshot.ToString("N0") đ
+                            </td>
+                            <td class="amount">@serviceItem.Amount.ToString("N0") đ</td>
+                        </tr>
+                    }
+                }
                 <tr>
                     <td>Giảm trừ</td>
                     <td>Khoản giảm áp dụng cho kỳ này</td>

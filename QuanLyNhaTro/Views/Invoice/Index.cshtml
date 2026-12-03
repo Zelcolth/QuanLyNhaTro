@@ -153,7 +153,7 @@
         </select>
     </div>
     <div class="col-12 col-md-8 col-lg-9 text-muted">
-        Có thể điều chỉnh tiền phòng, tiền rác và tiền giảm cho hóa đơn chưa thu. Nợ của kỳ trước được theo dõi trên hóa đơn phát sinh, không cộng lại vào hóa đơn tháng mới.
+        Có thể điều chỉnh tiền phòng và tiền giảm cho hóa đơn chưa thu. Các khoản dịch vụ định kỳ được cố định theo snapshot khi lập hóa đơn. Nợ của kỳ trước được theo dõi trên hóa đơn phát sinh, không cộng lại vào hóa đơn tháng mới.
     </div>
 </div>
 
@@ -178,8 +178,7 @@ else
                     <th>Nước đầu kỳ</th>
                     <th>Nước cuối kỳ</th>
                     <th>Số nước dùng</th>
-                    <th>Tiền rác</th>
-                    <th>Internet</th>
+                    <th>Dịch vụ</th>
                     <th>Tiền giảm</th>
                     <th>Tổng tiền</th>
                     <th>Thao tác</th>
@@ -200,7 +199,7 @@ else
                     data-payment-state="@invoice.PaymentSortValue"
                     data-electricity="@invoice.ElectricityAmount.ToString(CultureInfo.InvariantCulture)"
                     data-water="@invoice.WaterAmount.ToString(CultureInfo.InvariantCulture)"
-                    data-wifi="@invoice.WifiFee.ToString(CultureInfo.InvariantCulture)">
+                    data-service="@invoice.ServiceAmount.ToString(CultureInfo.InvariantCulture)">
                     <td>
                         <form id="@amountFormId" asp-action="UpdateAmounts" method="post">
                             @Html.AntiForgeryToken()
@@ -232,13 +231,17 @@ else
                     <td class="text-end text-nowrap">@invoice.PreviousWaterReading.ToString("N2")</td>
                     <td class="text-end text-nowrap">@invoice.CurrentWaterReading.ToString("N2")</td>
                     <td class="text-end text-nowrap" title="Đơn giá: @invoice.WaterUnitPrice.ToString("N0") đ/m³">@invoice.WaterConsumption.ToString("N2")</td>
-                    <td>
-                        <input form="@amountFormId" name="garbageFee" type="number"
-                               class="form-control amount-input" min="0" step="1000"
-                               value="@invoice.GarbageFee.ToString(CultureInfo.InvariantCulture)"
-                               aria-label="Tiền rác" required disabled="@(invoice.HasPayments || invoice.IsPaid ? "disabled" : null)" />
+                    <td class="text-end" title="@(string.IsNullOrWhiteSpace(invoice.ServiceSummary) ? "Không có dịch vụ định kỳ" : invoice.ServiceSummary)">
+                        <div class="text-nowrap">@invoice.ServiceAmount.ToString("N0") đ</div>
+                        @if (invoice.ServiceCount > 0)
+                        {
+                            <div class="small text-muted">@invoice.ServiceCount dịch vụ</div>
+                        }
+                        else
+                        {
+                            <div class="small text-muted">Không có</div>
+                        }
                     </td>
-                    <td class="text-end text-nowrap">@invoice.WifiFee.ToString("N0") đ</td>
                     <td>
                         <input form="@amountFormId" name="discountAmount" type="number"
                                class="form-control amount-input" min="0" step="1000"
@@ -281,7 +284,7 @@ else
             const feedback = document.getElementById("paymentFeedback");
             const moneyFormatter = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
             const formatMoney = value => moneyFormatter.format(Number(value) || 0) + " đ";
-            const amountNames = ["rentAmount", "garbageFee", "discountAmount"];
+            const amountNames = ["rentAmount", "discountAmount"];
             const saveTimers = new WeakMap();
             const saveInProgress = new WeakMap();
             const editVersions = new WeakMap();
@@ -301,8 +304,7 @@ else
                 return getAmount(row, "rentAmount")
                     + Number(row.dataset.electricity || 0)
                     + Number(row.dataset.water || 0)
-                    + getAmount(row, "garbageFee")
-                    + Number(row.dataset.wifi || 0)
+                    + Number(row.dataset.service || 0)
                     - getAmount(row, "discountAmount");
             }
 

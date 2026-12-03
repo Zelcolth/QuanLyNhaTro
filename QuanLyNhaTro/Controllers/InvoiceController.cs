@@ -4,6 +4,7 @@ using System.Text;
 using ClosedXML.Excel;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using QuanLyNhaTro.Data;
 using QuanLyNhaTro.Models;
@@ -42,9 +43,11 @@ public class InvoiceController : Controller
                 .ThenInclude(contract => contract.Room)
                     .ThenInclude(room => room.Building)
             .Include(invoice => invoice.Receipts)
+            .Include(invoice => invoice.ServiceItems)
             .Include(invoice => invoice.Contract)
                 .ThenInclude(contract => contract.ContractTenants)
                     .ThenInclude(assignment => assignment.Tenant)
+            .AsSplitQuery()
             .AsNoTracking()
             .OrderBy(invoice => invoice.RoomLabelSnapshot)
             .ThenBy(invoice => invoice.InvoiceCode)
@@ -80,6 +83,8 @@ public class InvoiceController : Controller
             .Where(invoice => invoice.BillingMonth == period)
             .Include(invoice => invoice.Contract)
             .Include(invoice => invoice.Receipts)
+            .Include(invoice => invoice.ServiceItems)
+            .AsSplitQuery()
             .AsNoTracking()
             .OrderBy(invoice => invoice.RoomLabelSnapshot)
             .ThenBy(invoice => invoice.InvoiceCode)
@@ -92,10 +97,14 @@ public class InvoiceController : Controller
             var paymentStatus = remainingAmount <= 0m
                 ? "Đã thanh toán"
                 : paidAmount > 0m ? "Thanh toán một phần" : "Chưa thanh toán";
+            var serviceAmount = invoice.ServiceItems.Sum(item => item.Amount);
+            var serviceDetails = FormatServiceDetailsForExcel(invoice.ServiceItems);
 
             return new
             {
                 Invoice = invoice,
+                ServiceAmount = serviceAmount,
+                ServiceDetails = serviceDetails,
                 PaidAmount = paidAmount,
                 RemainingAmount = remainingAmount,
                 PaymentStatus = paymentStatus
@@ -121,7 +130,8 @@ public class InvoiceController : Controller
             ("Tổng tiền đã thu", reportRows.Sum(row => row.PaidAmount)),
             ("Tổng tiền còn nợ", reportRows.Sum(row => row.RemainingAmount)),
             ("Tổng tiền điện", reportRows.Sum(row => row.Invoice.ElectricityAmount)),
-            ("Tổng tiền nước", reportRows.Sum(row => row.Invoice.WaterAmount))
+            ("Tổng tiền nước", reportRows.Sum(row => row.Invoice.WaterAmount)),
+            ("Tổng tiền dịch vụ", reportRows.Sum(row => row.ServiceAmount))
         };
 
         for (var index = 0; index < summary.Length; index++)
@@ -137,7 +147,7 @@ public class InvoiceController : Controller
         {
             "STT", "Mã hóa đơn", "Phòng", "Người thuê", "Mã hợp đồng",
             "Từ ngày", "Đến ngày", "Tiền phòng", "Tiền điện", "Tiền nước",
-            "Phí rác", "Wi-Fi", "Giảm trừ", "Tổng hóa đơn", "Đã thu",
+            "Tổng tiền dịch vụ", "Chi tiết dịch vụ", "Giảm trừ", "Tổng hóa đơn", "Đã thu",
             "Còn nợ", "Trạng thái hợp đồng", "Trạng thái thanh toán"
         };
 
@@ -171,8 +181,8 @@ public class InvoiceController : Controller
             worksheet.Cell(excelRow, 8).Value = invoice.RentAmount;
             worksheet.Cell(excelRow, 9).Value = invoice.ElectricityAmount;
             worksheet.Cell(excelRow, 10).Value = invoice.WaterAmount;
-            worksheet.Cell(excelRow, 11).Value = invoice.GarbageFee;
-            worksheet.Cell(excelRow, 12).Value = invoice.WifiFee;
+            worksheet.Cell(excelRow, 11).Value = row.ServiceAmount;
+            worksheet.Cell(excelRow, 12).Value = row.ServiceDetails;
             worksheet.Cell(excelRow, 13).Value = invoice.DiscountAmount;
             worksheet.Cell(excelRow, 14).Value = invoice.TotalAmount;
             worksheet.Cell(excelRow, 15).Value = row.PaidAmount;
@@ -192,8 +202,9 @@ public class InvoiceController : Controller
 
         if (reportRows.Count > 0)
         {
-            var moneyRange = worksheet.Range(8, 8, reportRows.Count + 7, 16);
-            moneyRange.Style.NumberFormat.Format = "#,##0";
+            worksheet.Range(8, 8, reportRows.Count + 7, 11).Style.NumberFormat.Format = "#,##0";
+            worksheet.Range(8, 12, reportRows.Count + 7, 12).Style.Alignment.WrapText = true;
+            worksheet.Range(8, 13, reportRows.Count + 7, 16).Style.NumberFormat.Format = "#,##0";
             worksheet.Range(8, 6, reportRows.Count + 7, 7).Style.DateFormat.Format = "dd/MM/yyyy";
         }
 
@@ -201,6 +212,7 @@ public class InvoiceController : Controller
         worksheet.Columns().AdjustToContents();
         worksheet.Column(3).Width = Math.Min(Math.Max(worksheet.Column(3).Width, 18), 30);
         worksheet.Column(4).Width = Math.Min(Math.Max(worksheet.Column(4).Width, 20), 35);
+        worksheet.Column(12).Width = Math.Min(Math.Max(worksheet.Column(12).Width, 26), 48);
         worksheet.Column(17).Width = 20;
         worksheet.Column(18).Width = 22;
         var usedRange = worksheet.RangeUsed();
@@ -224,7 +236,6 @@ public class InvoiceController : Controller
     public async Task<IActionResult> UpdateAmounts(
         int id,
         decimal rentAmount,
-        decimal garbageFee,
         decimal discountAmount,
         string? billingMonth)
     {
@@ -245,12 +256,18 @@ public class InvoiceController : Controller
             return RedirectToAction(nameof(Index), new { billingMonth });
         }
 
+        await using var transaction = await _context.Database
+            .BeginTransactionAsync(IsolationLevel.Serializable);
+
         var invoice = await _context.Invoices
             .Include(item => item.Receipts)
+            .Include(item => item.ServiceItems)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(item => item.InvoiceId == id);
 
         if (invoice is null)
         {
+            await transaction.RollbackAsync();
             if (wantsJson)
             {
                 return NotFound(new { success = false, message = "Không tìm thấy hóa đơn." });
@@ -266,6 +283,7 @@ public class InvoiceController : Controller
 
         if (invoice.Status == "Paid" || invoice.Receipts.Count > 0)
         {
+            await transaction.RollbackAsync();
             const string message = "Không thể sửa khoản tiền sau khi hóa đơn đã phát sinh phiếu thu.";
             if (wantsJson)
             {
@@ -276,8 +294,9 @@ public class InvoiceController : Controller
             return RedirectToAction(nameof(Index), new { billingMonth = returnMonth });
         }
 
-        if (rentAmount < 0m || garbageFee < 0m || discountAmount < 0m)
+        if (rentAmount < 0m || discountAmount < 0m)
         {
+            await transaction.RollbackAsync();
             const string message = "Các khoản tiền không được nhỏ hơn 0.";
             if (wantsJson)
             {
@@ -288,14 +307,15 @@ public class InvoiceController : Controller
             return RedirectToAction(nameof(Index), new { billingMonth = returnMonth });
         }
 
+        var serviceTotal = invoice.ServiceItems.Sum(item => item.Amount);
         var amountBeforeDiscount = rentAmount
             + invoice.ElectricityAmount
             + invoice.WaterAmount
-            + garbageFee
-            + invoice.WifiFee;
+            + serviceTotal;
 
         if (discountAmount > amountBeforeDiscount)
         {
+            await transaction.RollbackAsync();
             const string message = "Tiền giảm trừ không được lớn hơn tổng tiền trước khi giảm.";
             if (wantsJson)
             {
@@ -307,13 +327,13 @@ public class InvoiceController : Controller
         }
 
         invoice.RentAmount = rentAmount;
-        invoice.GarbageFee = garbageFee;
         invoice.DiscountAmount = discountAmount;
         invoice.TotalAmount = amountBeforeDiscount - discountAmount;
 
         try
         {
             await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
             var message = $"Đã tự động lưu thay đổi hóa đơn {invoice.InvoiceCode}.";
 
             if (wantsJson)
@@ -329,8 +349,9 @@ public class InvoiceController : Controller
 
             TempData["SuccessMessage"] = message;
         }
-        catch (DbUpdateException)
+        catch (Exception exception) when (exception is DbUpdateException or SqlException)
         {
+            await transaction.RollbackAsync();
             const string message = "Không thể lưu các khoản tiền. Vui lòng thử lại.";
             if (wantsJson)
             {
@@ -364,6 +385,9 @@ public class InvoiceController : Controller
         }
 
         var periodEnd = period.AddMonths(1).AddDays(-1);
+        await using var transaction = await _context.Database
+            .BeginTransactionAsync(IsolationLevel.Serializable);
+
         var periodConfig = await _context.InvoicePeriodConfigs
             .FirstOrDefaultAsync(item => item.BillingMonth == period);
         var currentConfig = await _context.SystemConfigs
@@ -382,6 +406,9 @@ public class InvoiceController : Controller
                 .ThenInclude(room => room.Building)
             .Include(contract => contract.ContractTenants)
                 .ThenInclude(assignment => assignment.Tenant)
+            .Include(contract => contract.ContractServices)
+                .ThenInclude(item => item.Service)
+            .AsSplitQuery()
             .AsNoTracking()
             .OrderBy(contract => contract.Room.Building.BuildingName)
             .ThenBy(contract => contract.Room.RoomCode)
@@ -390,6 +417,7 @@ public class InvoiceController : Controller
 
         if (contracts.Count == 0)
         {
+            await transaction.RollbackAsync();
             TempData["ErrorMessage"] = "Không tìm thấy hợp đồng có thời gian thuê giao với tháng này.";
             return RedirectToAction(nameof(Index), new
             {
@@ -435,6 +463,7 @@ public class InvoiceController : Controller
             }
             else
             {
+                await transaction.RollbackAsync();
                 TempData["ErrorMessage"] = "Chưa có cấu hình đơn giá. Hãy hoàn tất mục Cấu hình trước khi lập hóa đơn.";
                 return RedirectToAction(nameof(Index), new
                 {
@@ -465,6 +494,7 @@ public class InvoiceController : Controller
 
         if (occupiedPeriods.Count == 0)
         {
+            await transaction.RollbackAsync();
             TempData["ErrorMessage"] = "Không có hợp đồng nào còn thời gian thuê trong tháng đã chọn.";
             return RedirectToAction(nameof(Index), new
             {
@@ -621,6 +651,49 @@ public class InvoiceController : Controller
                 continue;
             }
 
+            var applicableServices = contract.ContractServices
+                .Where(item =>
+                    item.StartDate.Date <= occupiedPeriod.End
+                    && (!item.EndDate.HasValue || item.EndDate.Value.Date >= occupiedPeriod.Start))
+                .OrderBy(item => item.Service.ServiceName)
+                .ThenBy(item => item.StartDate)
+                .ThenBy(item => item.ContractServiceId)
+                .ToList();
+
+            var duplicateServiceNames = applicableServices
+                .GroupBy(item => item.ServiceId)
+                .Where(group => group.Count() > 1)
+                .Select(group => group.First().Service.ServiceName)
+                .ToList();
+
+            if (duplicateServiceNames.Count > 0)
+            {
+                errors.Add($"{roomLabel}: phát hiện đăng ký dịch vụ chồng lấn trong kỳ {period:MM/yyyy} ({string.Join(", ", duplicateServiceNames)}); hãy kiểm tra lại dịch vụ của hợp đồng.");
+                continue;
+            }
+
+            var serviceItems = applicableServices.Select(item =>
+            {
+                var billableQuantity = Math.Max(item.Quantity - item.FreeQuantity, 0);
+                var amount = decimal.Round(
+                    billableQuantity * item.UnitPrice,
+                    0,
+                    MidpointRounding.AwayFromZero);
+
+                return new InvoiceServiceItem
+                {
+                    ContractServiceId = item.ContractServiceId,
+                    ServiceNameSnapshot = item.Service.ServiceName,
+                    UnitNameSnapshot = item.Service.UnitName,
+                    Quantity = item.Quantity,
+                    FreeQuantitySnapshot = item.FreeQuantity,
+                    UnitPriceSnapshot = item.UnitPrice,
+                    Amount = amount
+                };
+            }).ToList();
+
+            var serviceAmount = serviceItems.Sum(item => item.Amount);
+
             var tenantNames = BuildTenantNames(
                 contract,
                 occupiedPeriod.Start,
@@ -629,10 +702,8 @@ public class InvoiceController : Controller
             var daysInMonth = DateTime.DaysInMonth(period.Year, period.Month);
             var occupiedDays = (occupiedPeriod.End - occupiedPeriod.Start).Days + 1;
             var rentAmount = ProrateMonthlyAmount(contract.MonthlyRent, occupiedDays, daysInMonth);
-            var garbageFee = ProrateMonthlyAmount(periodConfig!.GarbageFee, occupiedDays, daysInMonth);
-            var wifiFee = ProrateMonthlyAmount(periodConfig.WifiFee, occupiedDays, daysInMonth);
             var electricityAmount = decimal.Round(
-                electricityConsumption * periodConfig.ElectricityPrice,
+                electricityConsumption * periodConfig!.ElectricityPrice,
                 0,
                 MidpointRounding.AwayFromZero);
             var waterAmount = decimal.Round(
@@ -643,8 +714,7 @@ public class InvoiceController : Controller
             var totalAmount = rentAmount
                 + electricityAmount
                 + waterAmount
-                + garbageFee
-                + wifiFee
+                + serviceAmount
                 - discountAmount;
 
             newInvoices.Add(new Invoice
@@ -667,11 +737,10 @@ public class InvoiceController : Controller
                 CurrentWaterReading = currentWater,
                 WaterUnitPrice = periodConfig.WaterPrice,
                 WaterAmount = waterAmount,
-                GarbageFee = garbageFee,
-                WifiFee = wifiFee,
                 DiscountAmount = discountAmount,
                 TotalAmount = totalAmount,
-                Status = "Unpaid"
+                Status = "Unpaid",
+                ServiceItems = serviceItems
             });
         }
 
@@ -693,15 +762,21 @@ public class InvoiceController : Controller
             try
             {
                 await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
             }
-            catch (DbUpdateException)
+            catch (Exception exception) when (exception is DbUpdateException or SqlException)
             {
+                await transaction.RollbackAsync();
                 TempData["ErrorMessage"] = "Không thể lưu hóa đơn hoặc bộ đơn giá của kỳ. Có thể dữ liệu đã được thay đổi hoặc hóa đơn đã được lập ở phiên khác; hãy tải lại trang và kiểm tra.";
                 return RedirectToAction(nameof(Index), new
                 {
                     billingMonth = period.ToString("yyyy-MM", CultureInfo.InvariantCulture)
                 });
             }
+        }
+        else
+        {
+            await transaction.RollbackAsync();
         }
 
         if (newInvoices.Count > 0)
@@ -891,6 +966,8 @@ public class InvoiceController : Controller
     {
         var invoice = await _context.Invoices
             .Include(item => item.Receipts)
+            .Include(item => item.ServiceItems)
+            .AsSplitQuery()
             .AsNoTracking()
             .FirstOrDefaultAsync(item => item.InvoiceId == id);
 
@@ -919,6 +996,8 @@ public class InvoiceController : Controller
         var invoice = await _context.Invoices
             .Include(item => item.Contract)
             .Include(item => item.Receipts)
+            .Include(item => item.ServiceItems)
+            .AsSplitQuery()
             .AsNoTracking()
             .FirstOrDefaultAsync(item => item.InvoiceId == id);
 
@@ -949,9 +1028,7 @@ public class InvoiceController : Controller
         {
             BillingMonth = period,
             ElectricityPrice = config.ElectricityPrice,
-            WaterPrice = config.WaterPrice,
-            GarbageFee = config.GarbageFee,
-            WifiFee = config.WifiFee
+            WaterPrice = config.WaterPrice
         };
     }
 
@@ -963,10 +1040,19 @@ public class InvoiceController : Controller
         {
             BillingMonth = period,
             ElectricityPrice = MostCommonAmount(invoices.Select(invoice => invoice.ElectricityUnitPrice)),
-            WaterPrice = MostCommonAmount(invoices.Select(invoice => invoice.WaterUnitPrice)),
-            GarbageFee = MostCommonAmount(invoices.Select(invoice => invoice.GarbageFee)),
-            WifiFee = MostCommonAmount(invoices.Select(invoice => invoice.WifiFee))
+            WaterPrice = MostCommonAmount(invoices.Select(invoice => invoice.WaterUnitPrice))
         };
+    }
+
+    private static string FormatServiceDetailsForExcel(IEnumerable<InvoiceServiceItem> serviceItems)
+    {
+        var entries = serviceItems
+            .OrderBy(item => item.ServiceNameSnapshot)
+            .ThenBy(item => item.InvoiceServiceItemId)
+            .Select(item =>
+                $"{item.ServiceNameSnapshot} (SL: {item.Quantity}, miễn phí: {item.FreeQuantitySnapshot}, tính phí: {item.BillableQuantity} × {item.UnitPriceSnapshot:N0} đ = {item.Amount:N0} đ)");
+
+        return string.Join("; ", entries);
     }
 
     private static decimal MostCommonAmount(IEnumerable<decimal> amounts)

@@ -121,8 +121,36 @@
                 <td>Chỉ số @Model.PreviousWaterReading.ToString("N2") → @Model.CurrentWaterReading.ToString("N2") m³; dùng @Model.WaterConsumption.ToString("N2") m³ × @Model.WaterUnitPrice.ToString("N0") đ/m³</td>
                 <td class="text-end">@Model.WaterAmount.ToString("N0") đ</td>
             </tr>
-            <tr><td>Tiền rác</td><td>Phí được ghi nhận cho hóa đơn này</td><td class="text-end">@Model.GarbageFee.ToString("N0") đ</td></tr>
-            <tr><td>Internet</td><td>Phí được ghi nhận cho hóa đơn này</td><td class="text-end">@Model.WifiFee.ToString("N0") đ</td></tr>
+            @if (Model.ServiceItems.Count == 0)
+            {
+                <tr>
+                    <td>Dịch vụ định kỳ</td>
+                    <td class="text-muted">Không có dịch vụ định kỳ trong kỳ này</td>
+                    <td class="text-end">0 đ</td>
+                </tr>
+            }
+            else
+            {
+                @foreach (var serviceItem in Model.ServiceItems
+                    .OrderBy(item => item.ServiceNameSnapshot)
+                    .ThenBy(item => item.InvoiceServiceItemId))
+                {
+                    <tr>
+                        <td>
+                            @serviceItem.ServiceNameSnapshot
+                            @if (!string.IsNullOrWhiteSpace(serviceItem.UnitNameSnapshot))
+                            {
+                                <small class="text-muted">(@serviceItem.UnitNameSnapshot)</small>
+                            }
+                        </td>
+                        <td>
+                            SL: @serviceItem.Quantity; miễn phí: @serviceItem.FreeQuantitySnapshot;
+                            tính phí: @serviceItem.BillableQuantity × @serviceItem.UnitPriceSnapshot.ToString("N0") đ
+                        </td>
+                        <td class="text-end">@serviceItem.Amount.ToString("N0") đ</td>
+                    </tr>
+                }
+            }
             <tr><td>Tiền giảm trừ</td><td>Khoản giảm áp dụng cho kỳ này</td><td class="text-end">-@Model.DiscountAmount.ToString("N0") đ</td></tr>
         </tbody>
         <tfoot class="table-light">

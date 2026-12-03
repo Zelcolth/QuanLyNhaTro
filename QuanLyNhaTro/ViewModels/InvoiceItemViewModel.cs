@@ -61,8 +61,9 @@ public sealed class InvoiceItemViewModel
     public decimal WaterConsumption { get; init; }
     public decimal WaterUnitPrice { get; init; }
     public decimal WaterAmount { get; init; }
-    public decimal GarbageFee { get; init; }
-    public decimal WifiFee { get; init; }
+    public decimal ServiceAmount { get; init; }
+    public int ServiceCount { get; init; }
+    public string ServiceSummary { get; init; } = string.Empty;
     public decimal DiscountAmount { get; init; }
     public decimal TotalAmount { get; init; }
     public decimal PaidAmount { get; init; }
@@ -82,6 +83,15 @@ public sealed class InvoiceItemViewModel
         var status = remainingAmount == 0m
             ? "Paid"
             : paidAmount > 0m ? "PartiallyPaid" : "Unpaid";
+
+        var orderedServices = invoice.ServiceItems
+            .OrderBy(item => item.ServiceNameSnapshot)
+            .ThenBy(item => item.InvoiceServiceItemId)
+            .ToList();
+        var serviceAmount = orderedServices.Sum(item => item.Amount);
+        var serviceSummary = string.Join(
+            "; ",
+            orderedServices.Select(item => $"{item.ServiceNameSnapshot}: {item.Amount:N0} đ"));
 
         return new InvoiceItemViewModel
         {
@@ -107,8 +117,9 @@ public sealed class InvoiceItemViewModel
             WaterConsumption = invoice.WaterConsumption,
             WaterUnitPrice = invoice.WaterUnitPrice,
             WaterAmount = invoice.WaterAmount,
-            GarbageFee = invoice.GarbageFee,
-            WifiFee = invoice.WifiFee,
+            ServiceAmount = serviceAmount,
+            ServiceCount = orderedServices.Count,
+            ServiceSummary = serviceSummary,
             DiscountAmount = invoice.DiscountAmount,
             TotalAmount = invoice.TotalAmount,
             PaidAmount = paidAmount,

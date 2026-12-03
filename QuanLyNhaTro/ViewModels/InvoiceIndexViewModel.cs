@@ -22,6 +22,7 @@ public sealed class InvoiceIndexViewModel
     public decimal OutstandingAmount => Invoices.Sum(invoice => invoice.RemainingAmount);
     public decimal ElectricityTotal => Invoices.Sum(invoice => invoice.ElectricityAmount);
     public decimal WaterTotal => Invoices.Sum(invoice => invoice.WaterAmount);
+    public decimal ServiceTotal => Invoices.Sum(invoice => invoice.ServiceAmount);
     public decimal RevenueTotal => Invoices.Sum(invoice => invoice.TotalAmount);
     public decimal NetRevenueTotal => RevenueTotal - ElectricityTotal - WaterTotal;
 }
