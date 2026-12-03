@@ -1,0 +1,124 @@
+@model IEnumerable<QuanLyNhaTro.Models.Service>
+
+@{
+    ViewData["Title"] = "Quản lý dịch vụ";
+    var usedServiceIds = ViewBag.UsedServiceIds as HashSet<int> ?? new HashSet<int>();
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="mb-1">Quản lý danh mục dịch vụ</h1>
+        <p class="text-muted mb-0">Thiết lập các dịch vụ định kỳ của nhà trọ. Điện và nước tiếp tục ghi chỉ số riêng tại mục Điện nước.</p>
+    </div>
+    <a asp-action="Create" class="btn btn-primary">Thêm dịch vụ</a>
+</div>
+
+@if (TempData["SuccessMessage"] is string successMessage)
+{
+    <div class="alert alert-success" role="alert">@successMessage</div>
+}
+
+@if (TempData["ErrorMessage"] is string errorMessage)
+{
+    <div class="alert alert-danger" role="alert">@errorMessage</div>
+}
+
+@if (!Model.Any())
+{
+    <div class="alert alert-info">Chưa có dịch vụ định kỳ nào. Nhấn "Thêm dịch vụ" để khởi tạo danh mục.</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-striped table-bordered align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Mã dịch vụ</th>
+                    <th>Tên dịch vụ</th>
+                    <th>Đơn vị tính</th>
+                    <th class="text-end">Giá mặc định</th>
+                    <th class="text-end">Miễn phí mặc định</th>
+                    <th>Loại dịch vụ</th>
+                    <th>Trạng thái</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var service in Model)
+            {
+                var isUsed = usedServiceIds.Contains(service.ServiceId);
+                <tr class="@(service.IsActive ? "" : "table-secondary")">
+                    <td class="fw-semibold text-nowrap">@service.ServiceCode</td>
+                    <td>
+                        <div>@service.ServiceName</div>
+                        @if (!string.IsNullOrWhiteSpace(service.Description))
+                        {
+                            <small class="text-muted">@service.Description</small>
+                        }
+                    </td>
+                    <td>@(string.IsNullOrWhiteSpace(service.UnitName) ? "—" : service.UnitName)</td>
+                    <td class="text-end text-nowrap">
+                        @if (service.DefaultPrice == 0m)
+                        {
+                            <span>0 đ</span>
+                            <small class="d-block text-muted">Miễn phí</small>
+                        }
+                        else
+                        {
+                            <span>@service.DefaultPrice.ToString("N0") đ</span>
+                        }
+                    </td>
+                    <td class="text-end text-nowrap">@service.DefaultFreeQuantity</td>
+                    <td class="text-nowrap">
+                        @if (service.IsMandatory)
+                        {
+                            <span class="badge text-bg-warning text-dark">Bắt buộc</span>
+                        }
+                        else
+                        {
+                            <span class="badge text-bg-info text-dark">Tùy chọn</span>
+                        }
+                    </td>
+                    <td class="text-nowrap">
+                        @if (service.IsActive)
+                        {
+                            <span class="badge text-bg-success text-dark">Đang cung cấp</span>
+                        }
+                        else
+                        {
+                            <span class="badge text-bg-secondary">Ngừng cung cấp</span>
+                        }
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <a asp-action="Edit" asp-route-id="@service.ServiceId" class="btn btn-sm btn-outline-primary">Sửa</a>
+                        <form asp-action="ToggleActive" asp-route-id="@service.ServiceId" method="post" class="d-inline">
+                            @Html.AntiForgeryToken()
+                            <button type="submit"
+                                    class="btn btn-sm @(service.IsActive ? "btn-outline-secondary" : "btn-outline-success")">
+                                @(service.IsActive ? "Ngừng cung cấp" : "Bật cung cấp")
+                            </button>
+                        </form>
+                        @if (isUsed)
+                        {
+                            <button type="button" class="btn btn-sm btn-outline-danger" disabled
+                                    title="Dịch vụ đã có hợp đồng đăng ký, không thể xóa. Hãy dùng Ngừng cung cấp.">
+                                Xóa
+                            </button>
+                        }
+                        else
+                        {
+                            <form asp-action="Delete" asp-route-id="@service.ServiceId" method="post" class="d-inline">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn btn-sm btn-outline-danger"
+                                        onclick="return confirm('Bạn có chắc chắn muốn xóa dịch vụ này?');">
+                                    Xóa
+                                </button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}

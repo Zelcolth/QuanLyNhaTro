@@ -1,0 +1,82 @@
+@model QuanLyNhaTro.ViewModels.ServiceFormViewModel
+
+@{
+    ViewData["Title"] = "Thêm dịch vụ";
+}
+
+<h1 class="mb-3">Thêm dịch vụ</h1>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-4">
+        <form asp-action="Create" method="post">
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-md-4">
+                    <label asp-for="ServiceCode" class="form-label"></label>
+                    <input asp-for="ServiceCode" class="form-control" maxlength="50" autocomplete="off" />
+                    <span asp-validation-for="ServiceCode" class="text-danger small"></span>
+                    <div class="form-text">Tự động chuẩn hóa in hoa (VD: WIFI_CHUNG, GUI_XE_MAY). Mã được giữ cố định sau khi tạo.</div>
+                </div>
+                <div class="col-md-5">
+                    <label asp-for="ServiceName" class="form-label"></label>
+                    <input asp-for="ServiceName" class="form-control" maxlength="150" />
+                    <span asp-validation-for="ServiceName" class="text-danger small"></span>
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="UnitName" class="form-label"></label>
+                    <input asp-for="UnitName" class="form-control" maxlength="50" placeholder="VD: Phòng/tháng, Xe/tháng" />
+                    <span asp-validation-for="UnitName" class="text-danger small"></span>
+                </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-md-6">
+                    <label asp-for="DefaultPrice" class="form-label"></label>
+                    <input asp-for="DefaultPrice" class="form-control" type="number" min="0" step="0.01" />
+                    <span asp-validation-for="DefaultPrice" class="text-danger small"></span>
+                    <div class="form-text">Nhập 0 nếu dịch vụ miễn phí toàn bộ.</div>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="DefaultFreeQuantity" class="form-label"></label>
+                    <input asp-for="DefaultFreeQuantity" class="form-control" type="number" min="0" step="1" />
+                    <span asp-validation-for="DefaultFreeQuantity" class="text-danger small"></span>
+                    <div class="form-text">Số lượng mặc định được miễn phí (VD: 0 = tính phí toàn bộ, 1 = miễn phí 1 đơn vị đầu tiên).</div>
+                </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-md-6">
+                    <div class="form-check">
+                        <input asp-for="IsMandatory" class="form-check-input" />
+                        <label asp-for="IsMandatory" class="form-check-label"></label>
+                    </div>
+                    <div class="form-text">Dịch vụ bắt buộc sẽ tự động áp dụng khi kích hoạt hợp đồng mới (nếu đang cung cấp).</div>
+                </div>
+                <div class="col-md-6">
+                    <div class="form-check">
+                        <input asp-for="IsActive" class="form-check-input" />
+                        <label asp-for="IsActive" class="form-check-label"></label>
+                    </div>
+                    <div class="form-text">Chỉ dịch vụ đang cung cấp mới được phép đăng ký mới.</div>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Description" class="form-label"></label>
+                <textarea asp-for="Description" class="form-control" rows="3" maxlength="500"></textarea>
+                <span asp-validation-for="Description" class="text-danger small"></span>
+            </div>
+
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary">Lưu dịch vụ</button>
+                <a asp-action="Index" class="btn btn-secondary">Hủy</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

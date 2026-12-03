@@ -22,7 +22,7 @@
             <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
 
             <section class="mb-4">
-                <h2 class="h5 mb-3">Đơn giá và phụ phí</h2>
+                <h2 class="h5 mb-3">Đơn giá điện, nước</h2>
                 <div class="row g-3">
                     <div class="col-12 col-md-6">
                         <label asp-for="ElectricityPrice" class="form-label"></label>
@@ -34,18 +34,11 @@
                         <input asp-for="WaterPrice" class="form-control" type="number" min="0.01" step="0.01" />
                         <span asp-validation-for="WaterPrice" class="text-danger small"></span>
                     </div>
-                    <div class="col-12 col-md-6">
-                        <label asp-for="GarbageFee" class="form-label"></label>
-                        <input asp-for="GarbageFee" class="form-control" type="number" min="0" step="0.01" />
-                        <span asp-validation-for="GarbageFee" class="text-danger small"></span>
-                    </div>
-                    <div class="col-12 col-md-6">
-                        <label asp-for="WifiFee" class="form-label"></label>
-                        <input asp-for="WifiFee" class="form-control" type="number" min="0" step="0.01" />
-                        <span asp-validation-for="WifiFee" class="text-danger small"></span>
-                    </div>
                 </div>
-                <p class="form-text mb-0 mt-2">Các mức phí này cần được xác nhận theo cách tính thực tế của khu trọ trước khi lập hóa đơn.</p>
+                <p class="form-text mb-0 mt-2">
+                    Các khoản phí dịch vụ định kỳ (Wi-Fi chung, vệ sinh chung, gửi xe...) được cấu hình riêng tại mục
+                    <a asp-controller="Service" asp-action="Index">Quản lý dịch vụ</a>.
+                </p>
             </section>
 
             <hr class="my-4" />

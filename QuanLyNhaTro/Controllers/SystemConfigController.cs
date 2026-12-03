@@ -53,8 +53,6 @@ public class SystemConfigController : Controller
 
         config.ElectricityPrice = model.ElectricityPrice;
         config.WaterPrice = model.WaterPrice;
-        config.GarbageFee = model.GarbageFee;
-        config.WifiFee = model.WifiFee;
         config.BankCode = model.BankCode;
         config.BankAccount = model.BankAccount;
         config.AccountName = model.AccountName;
@@ -81,8 +79,6 @@ public class SystemConfigController : Controller
         {
             ElectricityPrice = config.ElectricityPrice,
             WaterPrice = config.WaterPrice,
-            GarbageFee = config.GarbageFee,
-            WifiFee = config.WifiFee,
             BankCode = config.BankCode,
             BankAccount = config.BankAccount,
             AccountName = config.AccountName
