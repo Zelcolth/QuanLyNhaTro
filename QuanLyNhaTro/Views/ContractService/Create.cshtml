@@ -1,0 +1,161 @@
+@model QuanLyNhaTro.ViewModels.ContractServiceFormViewModel
+@using System.Globalization
+
+@{
+    ViewData["Title"] = "Đăng ký dịch vụ cho hợp đồng";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="mb-1">Đăng ký dịch vụ cho hợp đồng</h1>
+        <div class="text-muted">Hợp đồng @Model.ContractCode · @Model.RoomLabel</div>
+    </div>
+    <a asp-controller="RentalContract" asp-action="Details" asp-route-id="@Model.ContractId"
+       class="btn btn-outline-secondary">Quay lại hợp đồng</a>
+</div>
+
+@if (Model.HasCurrentMonthInvoice)
+{
+    <div class="alert alert-info" role="alert">
+        Hóa đơn tháng hiện tại đã được lập cho hợp đồng này. Dịch vụ đăng ký mới sẽ bắt đầu tính phí từ ngày <strong>@Model.EffectiveStartDate.ToString("dd/MM/yyyy")</strong> (tháng kế tiếp) và không làm thay đổi hóa đơn đã lập.
+    </div>
+}
+else
+{
+    <div class="alert alert-info" role="alert">
+        Dịch vụ sẽ bắt đầu hiệu lực từ ngày <strong>@Model.EffectiveStartDate.ToString("dd/MM/yyyy")</strong> và tính đủ phí tháng <strong>@Model.EffectiveStartDate.ToString("MM/yyyy")</strong>.
+    </div>
+}
+
+@if (Model.AvailableServices.Count == 0)
+{
+    <div class="alert alert-warning" role="alert">
+        Hiện không còn dịch vụ nào đang cung cấp có thể đăng ký cho kỳ bắt đầu từ tháng @Model.EffectiveStartDate.ToString("MM/yyyy") (các dịch vụ đã có hiệu lực, đã ngừng trong tháng này hoặc chưa được khởi tạo trong danh mục).
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-controller="Service" asp-action="Index" class="btn btn-outline-primary">Mở quản lý dịch vụ</a>
+        <a asp-controller="RentalContract" asp-action="Details" asp-route-id="@Model.ContractId"
+           class="btn btn-secondary">Quay lại hợp đồng</a>
+    </div>
+}
+else
+{
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-4">
+            <form asp-action="Create" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" asp-for="ContractId" />
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+                <div class="mb-3">
+                    <label asp-for="ServiceId" class="form-label"></label>
+                    <select asp-for="ServiceId" class="form-select" id="ServiceId">
+                        <option value="">-- Chọn dịch vụ --</option>
+                        @foreach (var service in Model.AvailableServices)
+                        {
+                            <option value="@service.ServiceId"
+                                    data-default-price="@service.DefaultPrice.ToString(CultureInfo.InvariantCulture)"
+                                    data-default-free-quantity="@service.DefaultFreeQuantity"
+                                    data-unit-name="@(service.UnitName ?? "")">
+                                @service.ServiceName (@service.ServiceCode)@(string.IsNullOrWhiteSpace(service.UnitName) ? "" : $" — {service.UnitName}") — @service.DefaultPrice.ToString("N0") đ
+                            </option>
+                        }
+                    </select>
+                    <span asp-validation-for="ServiceId" class="text-danger small"></span>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <label asp-for="Quantity" class="form-label"></label>
+                        <input asp-for="Quantity" class="form-control" id="Quantity" type="number" min="1" step="1" />
+                        <span asp-validation-for="Quantity" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="FreeQuantity" class="form-label"></label>
+                        <input asp-for="FreeQuantity" class="form-control" id="FreeQuantity" type="number" min="0" step="1" />
+                        <span asp-validation-for="FreeQuantity" class="text-danger small"></span>
+                        <div class="form-text">Tự điền từ danh mục; có thể điều chỉnh theo thỏa thuận riêng của hợp đồng.</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="UnitPrice" class="form-label"></label>
+                        <input asp-for="UnitPrice" class="form-control" id="UnitPrice" type="number" min="0" step="0.01" />
+                        <span asp-validation-for="UnitPrice" class="text-danger small"></span>
+                        <div class="form-text">Chỉ lưu cho hợp đồng này; không làm thay đổi giá mặc định trong danh mục.</div>
+                    </div>
+                </div>
+
+                <div class="alert alert-light border mb-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <span>Thành tiền dự kiến mỗi tháng: <code class="text-dark">MAX(Số lượng − Miễn phí, 0) × Đơn giá</code></span>
+                        <strong id="estimatedMonthlyAmount">0 đ</strong>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Notes" class="form-label"></label>
+                    <textarea asp-for="Notes" class="form-control" rows="3" maxlength="500"></textarea>
+                    <span asp-validation-for="Notes" class="text-danger small"></span>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">Lưu đăng ký dịch vụ</button>
+                    <a asp-controller="RentalContract" asp-action="Details" asp-route-id="@Model.ContractId"
+                       class="btn btn-secondary">Hủy</a>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (() => {
+            const serviceSelect = document.getElementById("ServiceId");
+            const quantityInput = document.getElementById("Quantity");
+            const freeQuantityInput = document.getElementById("FreeQuantity");
+            const unitPriceInput = document.getElementById("UnitPrice");
+            const preview = document.getElementById("estimatedMonthlyAmount");
+
+            if (!serviceSelect || !quantityInput || !freeQuantityInput || !unitPriceInput || !preview) {
+                return;
+            }
+
+            const moneyFormatter = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
+
+            function updateEstimatedAmount() {
+                const quantity = Number.parseInt(quantityInput.value, 10);
+                const freeQuantity = Number.parseInt(freeQuantityInput.value, 10);
+                const unitPrice = Number.parseFloat(unitPriceInput.value);
+
+                const safeQty = Number.isFinite(quantity) && quantity > 0 ? quantity : 0;
+                const safeFree = Number.isFinite(freeQuantity) && freeQuantity > 0 ? freeQuantity : 0;
+                const safePrice = Number.isFinite(unitPrice) && unitPrice > 0 ? unitPrice : 0;
+                const billable = Math.max(safeQty - safeFree, 0);
+                const total = Math.round(billable * safePrice);
+
+                preview.textContent = moneyFormatter.format(total) + " đ";
+            }
+
+            serviceSelect.addEventListener("change", () => {
+                const selectedOption = serviceSelect.options[serviceSelect.selectedIndex];
+                if (!selectedOption || !selectedOption.value) {
+                    updateEstimatedAmount();
+                    return;
+                }
+
+                quantityInput.value = "1";
+                freeQuantityInput.value = selectedOption.dataset.defaultFreeQuantity ?? "0";
+                unitPriceInput.value = selectedOption.dataset.defaultPrice ?? "0";
+                updateEstimatedAmount();
+            });
+
+            [quantityInput, freeQuantityInput, unitPriceInput].forEach(input => {
+                input.addEventListener("input", updateEstimatedAmount);
+                input.addEventListener("change", updateEstimatedAmount);
+            });
+
+            updateEstimatedAmount();
+        })();
+    </script>
+}

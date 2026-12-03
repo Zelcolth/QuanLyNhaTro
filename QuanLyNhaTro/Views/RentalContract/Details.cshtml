@@ -22,6 +22,27 @@
         .OrderByDescending(item => item.LeftAt)
         .ThenBy(item => item.Tenant.FullName)
         .ToList();
+    var today = DateTime.Today;
+    var activeServices = Model.ContractServices
+        .Where(item => item.StartDate.Date <= today
+            && (!item.EndDate.HasValue || item.EndDate.Value.Date >= today))
+        .OrderBy(item => item.Service.ServiceName)
+        .ThenBy(item => item.StartDate)
+        .ToList();
+    var upcomingServices = Model.ContractServices
+        .Where(item => item.StartDate.Date > today)
+        .OrderBy(item => item.StartDate)
+        .ThenBy(item => item.Service.ServiceName)
+        .ToList();
+    var stoppedServices = Model.ContractServices
+        .Where(item => item.EndDate.HasValue && item.EndDate.Value.Date < today)
+        .OrderByDescending(item => item.EndDate)
+        .ThenBy(item => item.Service.ServiceName)
+        .ToList();
+    var upcomingServiceIds = upcomingServices
+        .Select(item => item.ServiceId)
+        .ToHashSet();
+    var isContractActive = Model.Status == "Active";
 }
 
 <h1>Chi tiết hợp đồng thuê</h1>
@@ -113,6 +134,217 @@
             <dt class="col-sm-4">Điều khoản</dt>
             <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(Model.Terms) ? "Chưa có" : Model.Terms)</dd>
         </dl>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <strong>Dịch vụ định kỳ của hợp đồng</strong>
+        @if (isContractActive)
+        {
+            <a asp-controller="ContractService" asp-action="Create" asp-route-contractId="@Model.ContractId"
+               class="btn btn-sm btn-primary">Đăng ký dịch vụ</a>
+        }
+    </div>
+    <div class="card-body">
+        @if (Model.ContractServices.Count == 0)
+        {
+            <div class="text-muted">
+                Hợp đồng hiện chưa đăng ký dịch vụ định kỳ nào.
+                @if (!isContractActive)
+                {
+                    <span>Chỉ có thể đăng ký hoặc điều chỉnh dịch vụ khi hợp đồng đang hiệu lực.</span>
+                }
+            </div>
+        }
+        else
+        {
+            @if (activeServices.Count > 0)
+            {
+                <h2 class="h6 mb-2">Đang sử dụng</h2>
+                <div class="table-responsive mb-3">
+                    <table class="table table-striped table-bordered align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Dịch vụ</th>
+                                <th>Đơn vị</th>
+                                <th class="text-end">Số lượng</th>
+                                <th class="text-end">Miễn phí</th>
+                                <th class="text-end">Đơn giá</th>
+                                <th class="text-end">Thành tiền/tháng</th>
+                                <th>Bắt đầu</th>
+                                <th>Kết thúc</th>
+                                @if (isContractActive)
+                                {
+                                    <th class="text-end">Thao tác</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var item in activeServices)
+                        {
+                            var hasScheduledChange = upcomingServiceIds.Contains(item.ServiceId);
+                            var isStoppedToday = item.EndDate.HasValue && !hasScheduledChange;
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">@item.Service.ServiceName</div>
+                                    @if (hasScheduledChange)
+                                    {
+                                        <small class="text-muted">Có điều chỉnh áp dụng từ kỳ sau</small>
+                                    }
+                                    else if (isStoppedToday)
+                                    {
+                                        <small class="text-warning-emphasis">Đã ghi nhận ngừng (vẫn tính đủ tháng @today.ToString("MM/yyyy"))</small>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(item.Notes))
+                                    {
+                                        <small class="d-block text-muted">@item.Notes</small>
+                                    }
+                                </td>
+                                <td>@(string.IsNullOrWhiteSpace(item.Service.UnitName) ? "—" : item.Service.UnitName)</td>
+                                <td class="text-end text-nowrap">@item.Quantity</td>
+                                <td class="text-end text-nowrap">@item.FreeQuantity</td>
+                                <td class="text-end text-nowrap">@item.UnitPrice.ToString("N0") đ</td>
+                                <td class="text-end fw-semibold text-nowrap">@item.EstimatedMonthlyAmount.ToString("N0") đ</td>
+                                <td class="text-nowrap">@item.StartDate.ToString("dd/MM/yyyy")</td>
+                                <td class="text-nowrap">@(item.EndDate?.ToString("dd/MM/yyyy") ?? "—")</td>
+                                @if (isContractActive)
+                                {
+                                    <td class="text-end text-nowrap">
+                                        @if (!isStoppedToday)
+                                        {
+                                            <a asp-controller="ContractService" asp-action="Edit"
+                                               asp-route-id="@item.ContractServiceId"
+                                               class="btn btn-sm btn-outline-primary">Điều chỉnh</a>
+                                            <form asp-controller="ContractService" asp-action="Stop"
+                                                  asp-route-id="@item.ContractServiceId"
+                                                  method="post" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <button type="submit" class="btn btn-sm btn-outline-danger"
+                                                        onclick="return confirm('Xác nhận ngừng dịch vụ này? Tháng hiện tại vẫn tính đủ phí; từ tháng kế tiếp sẽ không thu nữa.');">
+                                                    Ngừng
+                                                </button>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge text-bg-secondary">Đã ngừng hôm nay</span>
+                                        }
+                                    </td>
+                                }
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+
+            @if (upcomingServices.Count > 0)
+            {
+                <h2 class="h6 mb-2">Sắp áp dụng</h2>
+                <div class="table-responsive mb-3">
+                    <table class="table table-striped table-bordered align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Dịch vụ</th>
+                                <th>Đơn vị</th>
+                                <th class="text-end">Số lượng</th>
+                                <th class="text-end">Miễn phí</th>
+                                <th class="text-end">Đơn giá</th>
+                                <th class="text-end">Thành tiền/tháng</th>
+                                <th>Bắt đầu</th>
+                                <th>Kết thúc</th>
+                                @if (isContractActive)
+                                {
+                                    <th class="text-end">Thao tác</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var item in upcomingServices)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">@item.Service.ServiceName</div>
+                                    <span class="badge text-bg-info text-dark">Sắp áp dụng</span>
+                                    @if (!string.IsNullOrWhiteSpace(item.Notes))
+                                    {
+                                        <small class="d-block text-muted">@item.Notes</small>
+                                    }
+                                </td>
+                                <td>@(string.IsNullOrWhiteSpace(item.Service.UnitName) ? "—" : item.Service.UnitName)</td>
+                                <td class="text-end text-nowrap">@item.Quantity</td>
+                                <td class="text-end text-nowrap">@item.FreeQuantity</td>
+                                <td class="text-end text-nowrap">@item.UnitPrice.ToString("N0") đ</td>
+                                <td class="text-end fw-semibold text-nowrap">@item.EstimatedMonthlyAmount.ToString("N0") đ</td>
+                                <td class="text-nowrap">@item.StartDate.ToString("dd/MM/yyyy")</td>
+                                <td class="text-nowrap">@(item.EndDate?.ToString("dd/MM/yyyy") ?? "—")</td>
+                                @if (isContractActive)
+                                {
+                                    <td class="text-end text-nowrap">
+                                        <a asp-controller="ContractService" asp-action="Edit"
+                                           asp-route-id="@item.ContractServiceId"
+                                           class="btn btn-sm btn-outline-primary">Điều chỉnh</a>
+                                        <form asp-controller="ContractService" asp-action="Stop"
+                                              asp-route-id="@item.ContractServiceId"
+                                              method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-sm btn-outline-danger"
+                                                    onclick="return confirm('Xác nhận hủy đăng ký sắp áp dụng cho dịch vụ này?');">
+                                                Hủy đăng ký
+                                            </button>
+                                        </form>
+                                    </td>
+                                }
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+
+            @if (stoppedServices.Count > 0)
+            {
+                <h2 class="h6 mb-2">Đã ngừng</h2>
+                <div class="table-responsive">
+                    <table class="table table-striped table-bordered align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Dịch vụ</th>
+                                <th>Đơn vị</th>
+                                <th class="text-end">Số lượng</th>
+                                <th class="text-end">Miễn phí</th>
+                                <th class="text-end">Đơn giá</th>
+                                <th class="text-end">Thành tiền/tháng</th>
+                                <th>Bắt đầu</th>
+                                <th>Kết thúc</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var item in stoppedServices)
+                        {
+                            <tr class="table-secondary">
+                                <td>
+                                    <div class="fw-semibold">@item.Service.ServiceName</div>
+                                    @if (!string.IsNullOrWhiteSpace(item.Notes))
+                                    {
+                                        <small class="d-block text-muted">@item.Notes</small>
+                                    }
+                                </td>
+                                <td>@(string.IsNullOrWhiteSpace(item.Service.UnitName) ? "—" : item.Service.UnitName)</td>
+                                <td class="text-end text-nowrap">@item.Quantity</td>
+                                <td class="text-end text-nowrap">@item.FreeQuantity</td>
+                                <td class="text-end text-nowrap">@item.UnitPrice.ToString("N0") đ</td>
+                                <td class="text-end text-nowrap">@item.EstimatedMonthlyAmount.ToString("N0") đ</td>
+                                <td class="text-nowrap">@item.StartDate.ToString("dd/MM/yyyy")</td>
+                                <td class="text-nowrap">@item.EndDate?.ToString("dd/MM/yyyy")</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        }
     </div>
 </div>
 

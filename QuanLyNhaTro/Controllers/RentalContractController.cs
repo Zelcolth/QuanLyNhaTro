@@ -53,6 +53,9 @@ public class RentalContractController : Controller
                 .ThenInclude(room => room.Building)
             .Include(item => item.ContractTenants)
                 .ThenInclude(contractTenant => contractTenant.Tenant)
+            .Include(item => item.ContractServices)
+                .ThenInclude(contractService => contractService.Service)
+            .AsSplitQuery()
             .AsNoTracking()
             .FirstOrDefaultAsync(item => item.ContractId == id);
 

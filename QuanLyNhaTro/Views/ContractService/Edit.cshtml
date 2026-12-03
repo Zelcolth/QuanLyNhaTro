@@ -1,0 +1,127 @@
+@model QuanLyNhaTro.ViewModels.ContractServiceFormViewModel
+
+@{
+    ViewData["Title"] = "Điều chỉnh dịch vụ hợp đồng";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="mb-1">Điều chỉnh dịch vụ hợp đồng</h1>
+        <div class="text-muted">Hợp đồng @Model.ContractCode · @Model.RoomLabel</div>
+    </div>
+    <a asp-controller="RentalContract" asp-action="Details" asp-route-id="@Model.ContractId"
+       class="btn btn-outline-secondary">Quay lại hợp đồng</a>
+</div>
+
+@if (Model.IsEditingScheduledFutureRecord)
+{
+    <div class="alert alert-info" role="alert">
+        Bạn đang cập nhật trực tiếp bản đăng ký sắp áp dụng từ ngày <strong>@Model.EffectiveStartDate.ToString("dd/MM/yyyy")</strong>. Mức phí của tháng hiện tại và các kỳ trước không bị thay đổi.
+    </div>
+}
+else
+{
+    <div class="alert alert-info" role="alert">
+        Thay đổi số lượng, số lượng miễn phí hoặc đơn giá sẽ có hiệu lực từ ngày <strong>@Model.EffectiveStartDate.ToString("dd/MM/yyyy")</strong> (tháng kế tiếp). Bản đăng ký tháng hiện tại sẽ được đóng vào cuối tháng để bảo toàn lịch sử thỏa thuận.
+    </div>
+}
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-4">
+        <form asp-action="Edit" asp-route-id="@Model.ContractServiceId" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" asp-for="ContractId" />
+            <input type="hidden" asp-for="ContractServiceId" />
+            <input type="hidden" asp-for="ServiceId" />
+            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-md-8">
+                    <label class="form-label">Dịch vụ</label>
+                    <input class="form-control bg-light" value="@Model.ServiceName@(string.IsNullOrWhiteSpace(Model.UnitName) ? "" : $" ({Model.UnitName})")" readonly />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Áp dụng từ ngày</label>
+                    <input class="form-control bg-light" value="@Model.EffectiveStartDate.ToString("dd/MM/yyyy")" readonly />
+                </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-md-4">
+                    <label asp-for="Quantity" class="form-label"></label>
+                    <input asp-for="Quantity" class="form-control" id="Quantity" type="number" min="1" step="1" />
+                    <span asp-validation-for="Quantity" class="text-danger small"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="FreeQuantity" class="form-label"></label>
+                    <input asp-for="FreeQuantity" class="form-control" id="FreeQuantity" type="number" min="0" step="1" />
+                    <span asp-validation-for="FreeQuantity" class="text-danger small"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="UnitPrice" class="form-label"></label>
+                    <input asp-for="UnitPrice" class="form-control" id="UnitPrice" type="number" min="0" step="0.01" />
+                    <span asp-validation-for="UnitPrice" class="text-danger small"></span>
+                    <div class="form-text">Chỉ áp dụng cho hợp đồng này; không sửa giá mặc định trong danh mục.</div>
+                </div>
+            </div>
+
+            <div class="alert alert-light border mb-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <span>Thành tiền dự kiến mỗi tháng từ @Model.EffectiveStartDate.ToString("MM/yyyy"):</span>
+                    <strong id="estimatedMonthlyAmount">0 đ</strong>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Notes" class="form-label"></label>
+                <textarea asp-for="Notes" class="form-control" rows="3" maxlength="500"></textarea>
+                <span asp-validation-for="Notes" class="text-danger small"></span>
+            </div>
+
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary">Lưu điều chỉnh</button>
+                <a asp-controller="RentalContract" asp-action="Details" asp-route-id="@Model.ContractId"
+                   class="btn btn-secondary">Hủy</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (() => {
+            const quantityInput = document.getElementById("Quantity");
+            const freeQuantityInput = document.getElementById("FreeQuantity");
+            const unitPriceInput = document.getElementById("UnitPrice");
+            const preview = document.getElementById("estimatedMonthlyAmount");
+
+            if (!quantityInput || !freeQuantityInput || !unitPriceInput || !preview) {
+                return;
+            }
+
+            const moneyFormatter = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
+
+            function updateEstimatedAmount() {
+                const quantity = Number.parseInt(quantityInput.value, 10);
+                const freeQuantity = Number.parseInt(freeQuantityInput.value, 10);
+                const unitPrice = Number.parseFloat(unitPriceInput.value);
+
+                const safeQty = Number.isFinite(quantity) && quantity > 0 ? quantity : 0;
+                const safeFree = Number.isFinite(freeQuantity) && freeQuantity > 0 ? freeQuantity : 0;
+                const safePrice = Number.isFinite(unitPrice) && unitPrice > 0 ? unitPrice : 0;
+                const billable = Math.max(safeQty - safeFree, 0);
+                const total = Math.round(billable * safePrice);
+
+                preview.textContent = moneyFormatter.format(total) + " đ";
+            }
+
+            [quantityInput, freeQuantityInput, unitPriceInput].forEach(input => {
+                input.addEventListener("input", updateEstimatedAmount);
+                input.addEventListener("change", updateEstimatedAmount);
+            });
+
+            updateEstimatedAmount();
+        })();
+    </script>
+}
