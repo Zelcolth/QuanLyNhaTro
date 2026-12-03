@@ -32,6 +32,11 @@ public class Invoice
     [StringLength(1000, ErrorMessage = "Thông tin người thuê không được vượt quá 1000 ký tự.")]
     public string TenantNamesSnapshot { get; set; } = string.Empty;
 
+    [NotMapped]
+    public string PrimaryTenantName => TenantNamesSnapshot
+        .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+        .FirstOrDefault() ?? TenantNamesSnapshot;
+
     [Required(ErrorMessage = "Mã hợp đồng của hóa đơn không được để trống.")]
     [StringLength(100, ErrorMessage = "Mã hợp đồng không được vượt quá 100 ký tự.")]
     public string ContractCodeSnapshot { get; set; } = string.Empty;

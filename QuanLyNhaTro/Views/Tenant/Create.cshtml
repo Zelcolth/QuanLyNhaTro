@@ -6,8 +6,8 @@
 
 <h1>Thêm người thuê</h1>
 
-<form asp-action="Create" method="post">
-    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+<form asp-action="Create" method="post" enctype="multipart/form-data">
+    <div asp-validation-summary="All" class="text-danger mb-3"></div>
 
     <div class="mb-3">
         <label asp-for="FullName" class="form-label">Họ và tên</label>
@@ -52,6 +52,41 @@
         <label asp-for="Notes" class="form-label">Ghi chú</label>
         <textarea asp-for="Notes" class="form-control" rows="3"></textarea>
         <span asp-validation-for="Notes" class="text-danger"></span>
+    </div>
+
+    <div class="card mt-4 mb-3">
+        <div class="card-header"><strong>Giấy tờ cá nhân</strong></div>
+        <div class="card-body">
+            <p class="text-muted small mb-3">
+                Chỉ chấp nhận ảnh JPG/JPEG hoặc PNG, tối đa 5 MB mỗi ảnh. Có thể tải lên ngay khi tạo hồ sơ hoặc bổ sung sau.
+            </p>
+            <div class="row g-3">
+                <div class="col-lg-4">
+                    <div class="border rounded p-3 h-100">
+                        <div class="mb-2"><strong>CCCD mặt trước</strong></div>
+                        <label for="identityCardFrontFile" class="form-label small">Chọn ảnh mặt trước</label>
+                        <input id="identityCardFrontFile" class="form-control" type="file" name="identityCardFrontFile"
+                               accept=".jpg,.jpeg,.png,image/jpeg,image/png" />
+                    </div>
+                </div>
+                <div class="col-lg-4">
+                    <div class="border rounded p-3 h-100">
+                        <div class="mb-2"><strong>CCCD mặt sau</strong></div>
+                        <label for="identityCardBackFile" class="form-label small">Chọn ảnh mặt sau</label>
+                        <input id="identityCardBackFile" class="form-control" type="file" name="identityCardBackFile"
+                               accept=".jpg,.jpeg,.png,image/jpeg,image/png" />
+                    </div>
+                </div>
+                <div class="col-lg-4">
+                    <div class="border rounded p-3 h-100">
+                        <div class="mb-2"><strong>Giấy khai sinh</strong></div>
+                        <label for="birthCertificateFile" class="form-label small">Chọn ảnh giấy khai sinh</label>
+                        <input id="birthCertificateFile" class="form-control" type="file" name="birthCertificateFile"
+                               accept=".jpg,.jpeg,.png,image/jpeg,image/png" />
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 
     <button type="submit" class="btn btn-primary">Lưu</button>

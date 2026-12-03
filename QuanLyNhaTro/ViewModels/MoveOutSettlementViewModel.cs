@@ -53,6 +53,37 @@ public sealed class MoveOutSettlementViewModel
         ? OutstandingInvoiceAmount + ElectricityAmount + WaterAmount + GarbageFee
             + CleaningFee + RepairFee + OtherFee
         : OutstandingInvoiceAmount + InvoiceAdjustmentAmount + CleaningFee + RepairFee + OtherFee;
+    public decimal InvoiceAdditionalCharge => Status == "Confirmed" && !IsInvoiceReconciled
+        ? 0m
+        : Math.Max(InvoiceAdjustmentAmount, 0m);
+    public decimal InvoiceRefundCredit => Status == "Confirmed" && !IsInvoiceReconciled
+        ? 0m
+        : Math.Max(-InvoiceAdjustmentAmount, 0m);
+    public decimal TotalPositiveDeductions => Status == "Confirmed" && !IsInvoiceReconciled
+        ? TotalDeductions
+        : OutstandingInvoiceAmount + InvoiceAdditionalCharge + CleaningFee + RepairFee + OtherFee;
     public decimal RefundAmount => Math.Max(DepositAmount - TotalDeductions, 0m);
     public decimal AdditionalAmountDue => Math.Max(TotalDeductions - DepositAmount, 0m);
+
+    // Display-only reconciliation context from the move-out month invoice.
+    public DateTime ContractStartDate { get; set; }
+    public string? MoveOutInvoiceCode { get; set; }
+    public DateTime? MoveOutInvoiceBillingMonth { get; set; }
+    public DateTime? MoveOutInvoiceStartDate { get; set; }
+    public DateTime? MoveOutInvoiceEndDate { get; set; }
+    public decimal? MoveOutInvoiceRentAmount { get; set; }
+    public decimal? MoveOutInvoiceGarbageFee { get; set; }
+    public decimal? MoveOutInvoiceWifiFee { get; set; }
+    public decimal? MoveOutInvoiceDiscountAmount { get; set; }
+    public decimal? MoveOutInvoiceTotalAmount { get; set; }
+    public decimal? MoveOutInvoiceElectricityReading { get; set; }
+    public decimal? MoveOutInvoiceWaterReading { get; set; }
+    public decimal? ExpectedMoveOutMonthTotal => MoveOutInvoiceTotalAmount.HasValue
+        ? MoveOutInvoiceTotalAmount.Value + InvoiceAdjustmentAmount
+        : null;
+    public DateTime? ExpectedMoveOutStartDate => MoveOutInvoiceBillingMonth.HasValue
+        ? (ContractStartDate.Date > MoveOutInvoiceBillingMonth.Value.Date
+            ? ContractStartDate.Date
+            : MoveOutInvoiceBillingMonth.Value.Date)
+        : null;
 }

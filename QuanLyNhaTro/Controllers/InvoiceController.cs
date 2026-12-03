@@ -164,7 +164,7 @@ public class InvoiceController : Controller
             worksheet.Cell(excelRow, 1).Value = index + 1;
             worksheet.Cell(excelRow, 2).Value = invoice.InvoiceCode;
             worksheet.Cell(excelRow, 3).Value = invoice.RoomLabelSnapshot;
-            worksheet.Cell(excelRow, 4).Value = invoice.TenantNamesSnapshot;
+            worksheet.Cell(excelRow, 4).Value = invoice.PrimaryTenantName;
             worksheet.Cell(excelRow, 5).Value = invoice.ContractCodeSnapshot;
             worksheet.Cell(excelRow, 6).Value = startDate;
             worksheet.Cell(excelRow, 7).Value = endDate;
@@ -769,7 +769,7 @@ public class InvoiceController : Controller
             InvoiceId = invoice.InvoiceId,
             InvoiceCode = invoice.InvoiceCode,
             RoomLabel = invoice.RoomLabelSnapshot,
-            TenantNames = invoice.TenantNamesSnapshot,
+            TenantNames = invoice.PrimaryTenantName,
             BillingMonth = invoice.BillingMonth,
             TotalAmount = invoice.TotalAmount,
             PaidAmount = paidAmount,
@@ -803,7 +803,7 @@ public class InvoiceController : Controller
 
         model.InvoiceCode = invoice.InvoiceCode;
         model.RoomLabel = invoice.RoomLabelSnapshot;
-        model.TenantNames = invoice.TenantNamesSnapshot;
+        model.TenantNames = invoice.PrimaryTenantName;
         model.BillingMonth = invoice.BillingMonth;
         model.TotalAmount = invoice.TotalAmount;
         model.PaidAmount = paidAmount;
@@ -980,12 +980,8 @@ public class InvoiceController : Controller
         return Math.Min(paidAmount, invoice.TotalAmount);
     }
 
-    private static string GetDefaultPayerName(Invoice invoice)
-    {
-        return invoice.TenantNamesSnapshot
-            .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-            .FirstOrDefault() ?? string.Empty;
-    }
+    private static string GetDefaultPayerName(Invoice invoice) =>
+        invoice.PrimaryTenantName;
 
     private static string BuildTransferContent(Invoice invoice)
     {
@@ -1045,20 +1041,15 @@ public class InvoiceController : Controller
         DateTime occupiedStart,
         DateTime occupiedEnd)
     {
-        var tenantNames = string.Join(", ", contract.ContractTenants
-            .Where(assignment =>
-                (assignment.IsPrimaryTenant
-                    || !assignment.JoinedAt.HasValue
-                    || assignment.JoinedAt.Value.Date <= occupiedEnd)
-                && (!assignment.LeftAt.HasValue || assignment.LeftAt.Value.Date >= occupiedStart))
+        var primaryTenantName = contract.ContractTenants
             .OrderByDescending(assignment => assignment.IsPrimaryTenant)
             .ThenBy(assignment => assignment.Tenant.FullName)
             .Select(assignment => assignment.Tenant.FullName.Trim())
-            .Where(name => !string.IsNullOrWhiteSpace(name)));
+            .FirstOrDefault(name => !string.IsNullOrWhiteSpace(name));
 
-        return string.IsNullOrWhiteSpace(tenantNames)
+        return string.IsNullOrWhiteSpace(primaryTenantName)
             ? "Chưa có thông tin người thuê"
-            : tenantNames;
+            : primaryTenantName;
     }
 
     private static decimal ProrateMonthlyAmount(decimal monthlyAmount, int occupiedDays, int daysInMonth)

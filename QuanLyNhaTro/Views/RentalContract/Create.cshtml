@@ -119,4 +119,34 @@
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
     <partial name="_OverlapWarningScripts" />
+    <script>
+        (() => {
+            const roomSelect = document.getElementById("RoomId");
+            const monthlyRentInput = document.getElementById("MonthlyRent");
+            if (!roomSelect || !monthlyRentInput) return;
+
+            const formatRentValue = raw => {
+                const numeric = Number(raw);
+                if (!Number.isFinite(numeric) || numeric <= 0) return "";
+                return Number.isInteger(numeric) ? String(numeric) : String(numeric);
+            };
+
+            const applyRoomRent = () => {
+                const selectedOption = roomSelect.options[roomSelect.selectedIndex];
+                const rent = selectedOption?.dataset?.monthlyRent;
+                if (!rent) return;
+
+                monthlyRentInput.value = formatRentValue(rent);
+                monthlyRentInput.dispatchEvent(new Event("input", { bubbles: true }));
+                monthlyRentInput.dispatchEvent(new Event("change", { bubbles: true }));
+            };
+
+            roomSelect.addEventListener("change", applyRoomRent);
+
+            const currentRent = Number(monthlyRentInput.value);
+            if (roomSelect.value && (!Number.isFinite(currentRent) || currentRent <= 0)) {
+                applyRoomRent();
+            }
+        })();
+    </script>
 }

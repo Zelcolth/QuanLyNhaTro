@@ -13,7 +13,7 @@
             <dd class="col-sm-9">@Model.ContractCode</dd>
             <dt class="col-sm-3">Phòng</dt>
             <dd class="col-sm-9">@Model.RoomLabel</dd>
-            <dt class="col-sm-3">Người thuê</dt>
+            <dt class="col-sm-3">Người đại diện hợp đồng</dt>
             <dd class="col-sm-9">@Model.TenantNames</dd>
         </dl>
     </div>
@@ -69,7 +69,11 @@ else
                 </div>
                 <div class="col-md-3">
                     <label asp-for="FinalElectricityReading" class="form-label">Chỉ số điện khi trả (kWh)</label>
-                    <input asp-for="FinalElectricityReading" type="number" min="0" step="0.01" class="form-control meter-input" oninput="updateMoveOutAmounts()" onchange="updateMoveOutAmounts()" readonly="@(Model.IsFinalReadingLocked ? "readonly" : null)" />
+                    <input asp-for="FinalElectricityReading" type="number" min="@((Model.MoveOutInvoiceElectricityReading.HasValue && !Model.IsFinalReadingLocked ? Math.Max(Model.PreviousElectricityReading, Model.MoveOutInvoiceElectricityReading.Value) : Model.PreviousElectricityReading).ToString(System.Globalization.CultureInfo.InvariantCulture))" step="0.01" class="form-control meter-input" oninput="updateMoveOutAmounts()" onchange="updateMoveOutAmounts()" readonly="@(Model.IsFinalReadingLocked ? "readonly" : null)" />
+                    @if (Model.MoveOutInvoiceElectricityReading.HasValue && !Model.IsFinalReadingLocked)
+                    {
+                        <div class="form-text">Hóa đơn tháng này đã chốt: @Model.MoveOutInvoiceElectricityReading.Value.ToString("N2") kWh.</div>
+                    }
                     <span asp-validation-for="FinalElectricityReading" class="text-danger"></span>
                 </div>
                 <div class="col-md-3">
@@ -87,7 +91,11 @@ else
                 </div>
                 <div class="col-md-3">
                     <label asp-for="FinalWaterReading" class="form-label">Chỉ số nước khi trả (m³)</label>
-                    <input asp-for="FinalWaterReading" type="number" min="0" step="0.01" class="form-control meter-input" oninput="updateMoveOutAmounts()" onchange="updateMoveOutAmounts()" readonly="@(Model.IsFinalReadingLocked ? "readonly" : null)" />
+                    <input asp-for="FinalWaterReading" type="number" min="@((Model.MoveOutInvoiceWaterReading.HasValue && !Model.IsFinalReadingLocked ? Math.Max(Model.PreviousWaterReading, Model.MoveOutInvoiceWaterReading.Value) : Model.PreviousWaterReading).ToString(System.Globalization.CultureInfo.InvariantCulture))" step="0.01" class="form-control meter-input" oninput="updateMoveOutAmounts()" onchange="updateMoveOutAmounts()" readonly="@(Model.IsFinalReadingLocked ? "readonly" : null)" />
+                    @if (Model.MoveOutInvoiceWaterReading.HasValue && !Model.IsFinalReadingLocked)
+                    {
+                        <div class="form-text">Hóa đơn tháng này đã chốt: @Model.MoveOutInvoiceWaterReading.Value.ToString("N2") m³.</div>
+                    }
                     <span asp-validation-for="FinalWaterReading" class="text-danger"></span>
                 </div>
                 <div class="col-md-3">
@@ -112,7 +120,7 @@ else
                 </div>
                 <div class="col-md-3">
                     <label class="form-label">Điều chỉnh hóa đơn tháng trả phòng</label>
-                    <input class="form-control" value="@(Model.InvoiceAdjustmentAmount > 0 ? "+" : "")@Model.InvoiceAdjustmentAmount.ToString("N0") đ" readonly />
+                    <input id="invoiceAdjustmentDisplay" class="form-control" value="@(Model.InvoiceAdjustmentAmount > 0 ? "+" : "")@Model.InvoiceAdjustmentAmount.ToString("N0") đ" readonly />
                 </div>
                 <div class="col-md-3">
                     <label asp-for="CleaningFee" class="form-label">Phí vệ sinh</label>
@@ -143,10 +151,14 @@ else
         <div class="card-body">
             <div class="d-flex justify-content-between mb-2">
                 <span>Tổng các khoản khấu trừ</span>
-                <strong id="totalDeductions">@Model.TotalDeductions.ToString("N0") đ</strong>
+                <strong id="totalDeductions">@Model.TotalPositiveDeductions.ToString("N0") đ</strong>
+            </div>
+            <div id="invoiceRefundCreditRow" class="d-flex justify-content-between mb-2 @(Model.InvoiceRefundCredit > 0 ? "" : "d-none")">
+                <span>Hoàn lại do điều chỉnh hóa đơn tháng trả phòng</span>
+                <strong id="invoiceRefundCredit" class="text-success">+@Model.InvoiceRefundCredit.ToString("N0") đ</strong>
             </div>
             <div class="d-flex justify-content-between mb-2">
-                <span>Tiền cọc được hoàn lại</span>
+                <span id="refundLabel">@(Model.InvoiceRefundCredit > 0 ? "Tổng tiền hoàn trả cho người thuê (cọc + hoàn hóa đơn − khấu trừ)" : "Tiền cọc được hoàn lại")</span>
                 <strong id="refundAmount" class="text-success">@Model.RefundAmount.ToString("N0") đ</strong>
             </div>
             <div class="d-flex justify-content-between">
@@ -170,23 +182,90 @@ else
                 const value = Number.parseFloat(input?.value ?? "");
                 return Number.isFinite(value) ? value : 0;
             };
+            const parseIsoDate = value => {
+                if (!value) return null;
+                const parts = value.split("-").map(Number);
+                if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+                return new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+            };
+            const diffDays = (end, start) => Math.round((end - start) / 86400000);
+            const prorate = (amount, occupiedDays, sourceDays) => {
+                if (amount <= 0 || occupiedDays <= 0 || sourceDays <= 0) return 0;
+                return Math.round(amount * occupiedDays / sourceDays);
+            };
             const money = value => new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 }).format(value) + " đ";
+            const signedMoney = value => (value > 0 ? "+" : "") + money(value);
             const electricityRate = @Model.ElectricityUnitPrice.ToString(System.Globalization.CultureInfo.InvariantCulture);
             const waterRate = @Model.WaterUnitPrice.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            const outstandingDebt = @Model.OutstandingInvoiceAmount.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            const deposit = @Model.DepositAmount.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            const serverAdjustment = @Model.InvoiceAdjustmentAmount.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            const contractStartDate = parseIsoDate("@Model.ContractStartDate.ToString("yyyy-MM-dd")");
+            const hasMoveOutInvoice = @(Model.MoveOutInvoiceTotalAmount.HasValue ? "true" : "false");
+            const invoiceBillingMonth = parseIsoDate("@(Model.MoveOutInvoiceBillingMonth?.ToString("yyyy-MM-dd") ?? "")");
+            const invoiceStartDate = parseIsoDate("@(Model.MoveOutInvoiceStartDate?.ToString("yyyy-MM-dd") ?? "")");
+            const invoiceEndDate = parseIsoDate("@(Model.MoveOutInvoiceEndDate?.ToString("yyyy-MM-dd") ?? "")");
+            const invoiceRent = @((Model.MoveOutInvoiceRentAmount ?? 0m).ToString(System.Globalization.CultureInfo.InvariantCulture));
+            const invoiceGarbage = @((Model.MoveOutInvoiceGarbageFee ?? 0m).ToString(System.Globalization.CultureInfo.InvariantCulture));
+            const invoiceWifi = @((Model.MoveOutInvoiceWifiFee ?? 0m).ToString(System.Globalization.CultureInfo.InvariantCulture));
+            const invoiceDiscount = @((Model.MoveOutInvoiceDiscountAmount ?? 0m).ToString(System.Globalization.CultureInfo.InvariantCulture));
+            const invoiceTotal = @((Model.MoveOutInvoiceTotalAmount ?? 0m).ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+            const computeAdjustment = (electricity, water) => {
+                if (!hasMoveOutInvoice || !invoiceBillingMonth || !invoiceStartDate || !invoiceEndDate) {
+                    return serverAdjustment;
+                }
+                const moveOutDate = parseIsoDate(document.getElementById("MoveOutDate")?.value ?? "");
+                if (!moveOutDate
+                    || moveOutDate.getUTCFullYear() !== invoiceBillingMonth.getUTCFullYear()
+                    || moveOutDate.getUTCMonth() !== invoiceBillingMonth.getUTCMonth()) {
+                    return 0;
+                }
+                const invoiceDays = Math.max(diffDays(invoiceEndDate, invoiceStartDate) + 1, 1);
+                const expectedStart = contractStartDate && contractStartDate > invoiceBillingMonth
+                    ? contractStartDate
+                    : invoiceBillingMonth;
+                const expectedDays = Math.max(diffDays(moveOutDate, expectedStart) + 1, 0);
+                if (expectedDays === 0) {
+                    return -invoiceTotal;
+                }
+                const expectedTotal = prorate(invoiceRent, expectedDays, invoiceDays)
+                    + electricity
+                    + water
+                    + prorate(invoiceGarbage, expectedDays, invoiceDays)
+                    + prorate(invoiceWifi, expectedDays, invoiceDays)
+                    - prorate(invoiceDiscount, expectedDays, invoiceDays);
+                return expectedTotal - invoiceTotal;
+            };
+
             window.updateMoveOutAmounts = function () {
                 const electricity = Math.round(Math.max(valueOf("FinalElectricityReading") - valueOf("PreviousElectricityReading"), 0) * electricityRate);
                 const water = Math.round(Math.max(valueOf("FinalWaterReading") - valueOf("PreviousWaterReading"), 0) * waterRate);
-                const deductions = @Model.OutstandingInvoiceAmount.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                    + @Model.InvoiceAdjustmentAmount.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                const adjustment = computeAdjustment(electricity, water);
+                const positiveDeductions = outstandingDebt
+                    + Math.max(adjustment, 0)
                     + valueOf("CleaningFee") + valueOf("RepairFee") + valueOf("OtherFee");
-                const deposit = @Model.DepositAmount.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                const invoiceRefundCredit = Math.max(-adjustment, 0);
+                const netDeductions = positiveDeductions - invoiceRefundCredit;
                 document.getElementById("electricityAmount").value = money(electricity);
                 document.getElementById("waterAmount").value = money(water);
-                document.getElementById("totalDeductions").textContent = money(deductions);
-                document.getElementById("refundAmount").textContent = money(Math.max(deposit - deductions, 0));
-                document.getElementById("additionalAmount").textContent = money(Math.max(deductions - deposit, 0));
+                document.getElementById("invoiceAdjustmentDisplay").value = signedMoney(adjustment);
+                document.getElementById("totalDeductions").textContent = money(positiveDeductions);
+                const creditRow = document.getElementById("invoiceRefundCreditRow");
+                const creditValue = document.getElementById("invoiceRefundCredit");
+                const refundLabel = document.getElementById("refundLabel");
+                if (invoiceRefundCredit > 0) {
+                    creditRow.classList.remove("d-none");
+                    creditValue.textContent = "+" + money(invoiceRefundCredit);
+                    refundLabel.textContent = "Tổng tiền hoàn trả cho người thuê (cọc + hoàn hóa đơn − khấu trừ)";
+                } else {
+                    creditRow.classList.add("d-none");
+                    refundLabel.textContent = "Tiền cọc được hoàn lại";
+                }
+                document.getElementById("refundAmount").textContent = money(Math.max(deposit - netDeductions, 0));
+                document.getElementById("additionalAmount").textContent = money(Math.max(netDeductions - deposit, 0));
             }
-            form.querySelectorAll(".meter-input, .fee-input").forEach(input => {
+            form.querySelectorAll(".meter-input, .fee-input, #MoveOutDate").forEach(input => {
                 input.addEventListener("input", window.updateMoveOutAmounts);
                 input.addEventListener("change", window.updateMoveOutAmounts);
             });

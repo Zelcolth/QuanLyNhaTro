@@ -72,8 +72,8 @@
                 <strong>@Model.RoomLabelSnapshot</strong>
             </div>
             <div class="col-md-7">
-                <div class="text-muted small">Người thuê</div>
-                <strong>@Model.TenantNamesSnapshot</strong>
+                <div class="text-muted small">Người đại diện hợp đồng</div>
+                <strong>@Model.PrimaryTenantName</strong>
             </div>
             <div class="col-md-5">
                 <div class="text-muted small">Mã hợp đồng</div>
@@ -172,9 +172,9 @@
 
         <div class="row text-center mt-5 pt-3">
             <div class="col-6">
-                <strong>Người thuê</strong>
+                <strong>Người đại diện hợp đồng</strong>
                 <div class="signature-space"></div>
-                <div class="fw-semibold">@Model.TenantNamesSnapshot</div>
+                <div class="fw-semibold">@Model.PrimaryTenantName</div>
             </div>
             <div class="col-6">
                 <strong>Người quản lý</strong>

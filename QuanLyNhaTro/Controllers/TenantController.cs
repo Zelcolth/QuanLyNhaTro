@@ -645,24 +645,127 @@ public class TenantController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [RequestSizeLimit(3 * MaxDocumentFileSizeBytes + 64 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 3 * MaxDocumentFileSizeBytes + 64 * 1024)]
     public async Task<IActionResult> Create(
-        [Bind("FullName,Phone,IdentityNumber,DateOfBirth,BirthYear,PermanentAddress,Notes")] TenantProfile tenant)
+        [Bind("FullName,Phone,IdentityNumber,DateOfBirth,BirthYear,PermanentAddress,Notes")] TenantProfile tenant,
+        IFormFile? identityCardFrontFile,
+        IFormFile? identityCardBackFile,
+        IFormFile? birthCertificateFile)
     {
         NormalizeTenant(tenant);
         LocalizeBirthYearBindingError();
         RemoveUnpostedModelStateEntries();
         ValidateTenant(tenant);
 
+        var documentUploads = new[]
+        {
+            (DocumentType: "IdentityCardFront", File: identityCardFrontFile, FieldName: "identityCardFrontFile"),
+            (DocumentType: "IdentityCardBack", File: identityCardBackFile, FieldName: "identityCardBackFile"),
+            (DocumentType: "BirthCertificate", File: birthCertificateFile, FieldName: "birthCertificateFile")
+        };
+
+        await ValidateDocumentUploadsAsync(documentUploads);
+
         if (!ModelState.IsValid)
         {
             return View(tenant);
         }
 
-        _context.TenantProfiles.Add(tenant);
-        await _context.SaveChangesAsync();
+        var savedDocuments = new List<string>();
+
+        try
+        {
+            foreach (var upload in documentUploads)
+            {
+                if (upload.File is null)
+                {
+                    continue;
+                }
+
+                var extension = await ValidateDocumentImageAsync(upload.File);
+                if (extension is null)
+                {
+                    throw new InvalidDataException("Ảnh giấy tờ không hợp lệ.");
+                }
+
+                var newFileName = await SaveTenantDocumentFileAsync(upload.File, extension);
+                SetTenantDocumentFileName(tenant, upload.DocumentType, newFileName);
+                savedDocuments.Add(newFileName);
+            }
+
+            _context.TenantProfiles.Add(tenant);
+            await _context.SaveChangesAsync();
+        }
+        catch (InvalidDataException exception)
+        {
+            foreach (var fileName in savedDocuments)
+            {
+                TryDeleteTenantDocument(fileName);
+            }
+
+            ModelState.AddModelError(string.Empty, exception.Message);
+            return View(tenant);
+        }
+        catch (IOException)
+        {
+            foreach (var fileName in savedDocuments)
+            {
+                TryDeleteTenantDocument(fileName);
+            }
+
+            ModelState.AddModelError(string.Empty, "Không thể lưu ảnh vào máy chủ. Vui lòng thử lại.");
+            return View(tenant);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            foreach (var fileName in savedDocuments)
+            {
+                TryDeleteTenantDocument(fileName);
+            }
+
+            ModelState.AddModelError(string.Empty, "Ứng dụng không có quyền lưu ảnh. Vui lòng kiểm tra quyền truy cập thư mục lưu trữ.");
+            return View(tenant);
+        }
+        catch (DbUpdateException)
+        {
+            foreach (var fileName in savedDocuments)
+            {
+                TryDeleteTenantDocument(fileName);
+            }
+
+            ModelState.AddModelError(string.Empty, "Không thể thêm hồ sơ người thuê. Vui lòng thử lại.");
+            return View(tenant);
+        }
 
         TempData["SuccessMessage"] = "Đã thêm người thuê thành công.";
         return RedirectToAction(nameof(Index));
+    }
+
+    private async Task ValidateDocumentUploadsAsync(
+        (string DocumentType, IFormFile? File, string FieldName)[] documentUploads)
+    {
+        foreach (var upload in documentUploads)
+        {
+            if (upload.File is null)
+            {
+                continue;
+            }
+
+            if (upload.File.Length <= 0)
+            {
+                ModelState.AddModelError(upload.FieldName, "Vui lòng chọn ảnh cần tải lên.");
+            }
+            else if (upload.File.Length > MaxDocumentFileSizeBytes)
+            {
+                ModelState.AddModelError(upload.FieldName, "Dung lượng mỗi ảnh không được vượt quá 5 MB.");
+            }
+            else if (await ValidateDocumentImageAsync(upload.File) is null)
+            {
+                ModelState.AddModelError(upload.FieldName,
+                    "Ảnh phải đúng định dạng JPG, JPEG hoặc PNG. Không hỗ trợ file đổi đuôi giả ảnh.");
+            }
+        }
     }
 
     public async Task<IActionResult> Edit(int? id)
@@ -843,7 +946,7 @@ public class TenantController : Controller
         }
 
         TempData["SuccessMessage"] = "Đã cập nhật người thuê thành công.";
-        return View(existingTenant);
+        return RedirectToAction(nameof(Details), new { id = existingTenant.TenantId });
     }
 
     public async Task<IActionResult> Delete(int? id)

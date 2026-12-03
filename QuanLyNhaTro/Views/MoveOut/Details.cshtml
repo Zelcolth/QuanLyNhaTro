@@ -22,7 +22,7 @@
         <dl class="row mb-0">
             <dt class="col-sm-3">Mã hợp đồng</dt><dd class="col-sm-9">@Model.ContractCode</dd>
             <dt class="col-sm-3">Phòng</dt><dd class="col-sm-9">@Model.RoomLabel</dd>
-            <dt class="col-sm-3">Người thuê</dt><dd class="col-sm-9">@Model.TenantNames</dd>
+            <dt class="col-sm-3">Người đại diện hợp đồng</dt><dd class="col-sm-9">@Model.TenantNames</dd>
             <dt class="col-sm-3">Ngày trả phòng</dt><dd class="col-sm-9">@Model.MoveOutDate.ToString("dd/MM/yyyy")</dd>
             <dt class="col-sm-3">Trạng thái phiếu</dt>
             <dd class="col-sm-9">@(isConfirmed ? "Đã xác nhận trả phòng" : "Bản nháp")</dd>
@@ -54,15 +54,50 @@
                 {
                     <tr><th>Tiền điện đối chiếu (@Model.PreviousElectricityReading.ToString("N2") → @Model.FinalElectricityReading.ToString("N2") kWh)</th><td class="text-end">@Model.ElectricityAmount.ToString("N0") đ <small class="text-muted">(@(Model.HasCurrentMonthInvoice ? "đã tính trong hóa đơn" : "sẽ tính trong hóa đơn"))</small></td></tr>
                     <tr><th>Tiền nước đối chiếu (@Model.PreviousWaterReading.ToString("N2") → @Model.FinalWaterReading.ToString("N2") m³)</th><td class="text-end">@Model.WaterAmount.ToString("N0") đ <small class="text-muted">(@(Model.HasCurrentMonthInvoice ? "đã tính trong hóa đơn" : "sẽ tính trong hóa đơn"))</small></td></tr>
-                    <tr><th>Điều chỉnh hóa đơn tháng trả phòng</th><td class="text-end fw-semibold">@(Model.InvoiceAdjustmentAmount > 0 ? "+" : "")@Model.InvoiceAdjustmentAmount.ToString("N0") đ</td></tr>
+                    <tr>
+                        <th>
+                            Điều chỉnh hóa đơn tháng trả phòng
+                            @if (!string.IsNullOrWhiteSpace(Model.MoveOutInvoiceCode) && Model.MoveOutInvoiceTotalAmount.HasValue)
+                            {
+                                <div class="small fw-normal text-muted">
+                                    Hóa đơn @Model.MoveOutInvoiceCode (@Model.MoveOutInvoiceStartDate?.ToString("dd/MM") – @Model.MoveOutInvoiceEndDate?.ToString("dd/MM/yyyy")): @Model.MoveOutInvoiceTotalAmount.Value.ToString("N0") đ;
+                                    thực tế (@Model.ExpectedMoveOutStartDate?.ToString("dd/MM") – @Model.MoveOutDate.ToString("dd/MM/yyyy")): @Model.ExpectedMoveOutMonthTotal?.ToString("N0") đ
+                                </div>
+                            }
+                        </th>
+                        <td class="text-end fw-semibold">
+                            @(Model.InvoiceAdjustmentAmount > 0 ? "+" : "")@Model.InvoiceAdjustmentAmount.ToString("N0") đ
+                            @if (Model.InvoiceAdjustmentAmount < 0)
+                            {
+                                <div class="small fw-normal text-success">Hoàn lại do hóa đơn đã lập nhiều hơn thực tế</div>
+                            }
+                            else if (Model.InvoiceAdjustmentAmount > 0)
+                            {
+                                <div class="small fw-normal text-danger">Thu bổ sung do thực tế cao hơn hóa đơn</div>
+                            }
+                        </td>
+                    </tr>
                 }
                 <tr><th>Phí vệ sinh</th><td class="text-end">@Model.CleaningFee.ToString("N0") đ</td></tr>
                 <tr><th>Phí sửa chữa</th><td class="text-end">@Model.RepairFee.ToString("N0") đ</td></tr>
                 <tr><th>Chi phí khác</th><td class="text-end">@Model.OtherFee.ToString("N0") đ</td></tr>
             </tbody>
             <tfoot>
-                <tr><th>Tổng khấu trừ</th><th class="text-end">@Model.TotalDeductions.ToString("N0") đ</th></tr>
-                <tr><th>Tiền cọc hoàn trả</th><th class="text-end text-success">@Model.RefundAmount.ToString("N0") đ</th></tr>
+                <tr><th>Tổng các khoản khấu trừ</th><th class="text-end">@Model.TotalPositiveDeductions.ToString("N0") đ</th></tr>
+                @if (Model.InvoiceRefundCredit > 0)
+                {
+                    <tr><th>Hoàn lại do điều chỉnh hóa đơn</th><th class="text-end text-success">+@Model.InvoiceRefundCredit.ToString("N0") đ</th></tr>
+                }
+                <tr>
+                    <th>
+                        @(Model.InvoiceRefundCredit > 0 ? "Tổng tiền hoàn trả cho người thuê" : "Tiền cọc hoàn trả")
+                        @if (Model.InvoiceRefundCredit > 0)
+                        {
+                            <div class="small fw-normal text-muted">Gồm tiền đặt cọc + tiền hóa đơn hoàn lại − các khoản khấu trừ</div>
+                        }
+                    </th>
+                    <th class="text-end text-success">@Model.RefundAmount.ToString("N0") đ</th>
+                </tr>
                 <tr><th>Người thuê cần thanh toán thêm</th><th class="text-end text-danger">@Model.AdditionalAmountDue.ToString("N0") đ</th></tr>
             </tfoot>
         </table>

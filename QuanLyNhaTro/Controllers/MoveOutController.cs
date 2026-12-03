@@ -46,14 +46,15 @@ public class MoveOutController : Controller
         {
             model.ElectricityUnitPrice = invoice.ElectricityUnitPrice;
             model.WaterUnitPrice = invoice.WaterUnitPrice;
-
-            if (existing is not null)
-            {
-                model.InvoiceAdjustmentAmount = await CalculateInvoiceAdjustmentAmountAsync(
-                    contract, model.MoveOutDate,
-                    model.PreviousElectricityReading, model.FinalElectricityReading,
-                    model.PreviousWaterReading, model.FinalWaterReading);
-            }
+            PopulateMoveOutInvoiceContext(model, contract, invoice);
+            model.InvoiceAdjustmentAmount = await CalculateInvoiceAdjustmentAmountAsync(
+                contract, model.MoveOutDate,
+                model.PreviousElectricityReading, model.FinalElectricityReading,
+                model.PreviousWaterReading, model.FinalWaterReading);
+        }
+        else
+        {
+            model.ContractStartDate = contract.StartDate.Date;
         }
 
         return View(model);
@@ -156,6 +157,14 @@ public class MoveOutController : Controller
                 contract, lookupDate,
                 model.PreviousElectricityReading, model.FinalElectricityReading,
                 model.PreviousWaterReading, model.FinalWaterReading);
+        if (invoice is not null)
+        {
+            PopulateMoveOutInvoiceContext(model, contract, invoice);
+        }
+        else
+        {
+            model.ContractStartDate = contract.StartDate.Date;
+        }
 
         if (model.MoveOutDate == default
             || model.MoveOutDate.Date < contract.StartDate.Date
@@ -169,9 +178,16 @@ public class MoveOutController : Controller
         if (model.FinalElectricityReading < model.PreviousElectricityReading)
             ModelState.AddModelError(nameof(model.FinalElectricityReading),
                 "Chỉ số điện khi trả phòng không được nhỏ hơn chỉ số trước đó.");
+        else if (invoice is not null && !finalReadingLocked && model.FinalElectricityReading < invoice.CurrentElectricityReading)
+            ModelState.AddModelError(nameof(model.FinalElectricityReading),
+                $"Chỉ số điện khi trả phòng không được nhỏ hơn chỉ số đã ghi trên hóa đơn tháng {lookupDate:MM/yyyy} ({invoice.CurrentElectricityReading:N2} kWh).");
+
         if (model.FinalWaterReading < model.PreviousWaterReading)
             ModelState.AddModelError(nameof(model.FinalWaterReading),
                 "Chỉ số nước khi trả phòng không được nhỏ hơn chỉ số trước đó.");
+        else if (invoice is not null && !finalReadingLocked && model.FinalWaterReading < invoice.CurrentWaterReading)
+            ModelState.AddModelError(nameof(model.FinalWaterReading),
+                $"Chỉ số nước khi trả phòng không được nhỏ hơn chỉ số đã ghi trên hóa đơn tháng {lookupDate:MM/yyyy} ({invoice.CurrentWaterReading:N2} m³).");
         if (model.ElectricityUnitPrice <= 0m || model.WaterUnitPrice <= 0m)
             ModelState.AddModelError(string.Empty,
                 "Chưa có đơn giá điện hoặc nước để tính quyết toán. Vui lòng cấu hình đơn giá trước.");
@@ -235,6 +251,14 @@ public class MoveOutController : Controller
         var moveOutInvoice = await FindMoveOutMonthInvoiceAsync(
             settlement.ContractId, settlement.MoveOutDate);
         model.HasCurrentMonthInvoice = moveOutInvoice is not null;
+        if (moveOutInvoice is not null)
+        {
+            PopulateMoveOutInvoiceContext(model, settlement.Contract, moveOutInvoice);
+        }
+        else
+        {
+            model.ContractStartDate = settlement.Contract.StartDate.Date;
+        }
         if (settlement.Status == "Draft")
         {
             model.IsInvoiceReconciled = model.HasCurrentMonthInvoice;
@@ -263,6 +287,14 @@ public class MoveOutController : Controller
         var moveOutInvoice = await FindMoveOutMonthInvoiceAsync(
             settlement.ContractId, settlement.MoveOutDate);
         model.HasCurrentMonthInvoice = moveOutInvoice is not null;
+        if (moveOutInvoice is not null)
+        {
+            PopulateMoveOutInvoiceContext(model, settlement.Contract, moveOutInvoice);
+        }
+        else
+        {
+            model.ContractStartDate = settlement.Contract.StartDate.Date;
+        }
         if (settlement.Status == "Draft")
         {
             model.IsInvoiceReconciled = model.HasCurrentMonthInvoice;
@@ -449,25 +481,56 @@ public class MoveOutController : Controller
             .OrderByDescending(item => item.BillingMonth).FirstOrDefaultAsync();
         var moveOutInvoice = await FindMoveOutMonthInvoiceAsync(contract.ContractId, moveOutDate);
 
+        var prevElectricity = baseline.Electricity ?? 0m;
+        var prevWater = baseline.Water ?? 0m;
+        var defaultFinalElectricity = moveOutInvoice is not null
+            ? Math.Max(prevElectricity, moveOutInvoice.CurrentElectricityReading)
+            : prevElectricity;
+        var defaultFinalWater = moveOutInvoice is not null
+            ? Math.Max(prevWater, moveOutInvoice.CurrentWaterReading)
+            : prevWater;
+
         return new MoveOutSettlementViewModel
         {
             ContractId = contract.ContractId,
             ContractCode = contract.ContractCode,
+            ContractStartDate = contract.StartDate.Date,
             RoomLabel = $"{contract.Room.Building.BuildingName} - Phòng {contract.Room.RoomCode}",
             TenantNames = GetActiveTenantNames(contract),
             MoveOutDate = moveOutDate,
             DepositAmount = contract.Deposit,
             OutstandingInvoiceAmount = await CalculateOutstandingInvoiceDebtAsync(contract.ContractId),
-            PreviousElectricityReading = baseline.Electricity ?? 0m,
-            FinalElectricityReading = baseline.Electricity ?? 0m,
-            PreviousWaterReading = baseline.Water ?? 0m,
-            FinalWaterReading = baseline.Water ?? 0m,
+            PreviousElectricityReading = prevElectricity,
+            FinalElectricityReading = defaultFinalElectricity,
+            PreviousWaterReading = prevWater,
+            FinalWaterReading = defaultFinalWater,
             ElectricityUnitPrice = moveOutInvoice?.ElectricityUnitPrice ?? config?.ElectricityPrice ?? latestInvoice?.ElectricityUnitPrice ?? 0m,
             WaterUnitPrice = moveOutInvoice?.WaterUnitPrice ?? config?.WaterPrice ?? latestInvoice?.WaterUnitPrice ?? 0m,
             GarbageFee = 0m,
             HasPreviousReading = baseline.Electricity.HasValue && baseline.Water.HasValue,
             HasCurrentMonthInvoice = moveOutInvoice is not null
         };
+    }
+
+    private static void PopulateMoveOutInvoiceContext(
+        MoveOutSettlementViewModel model,
+        RentalContract contract,
+        Invoice invoice)
+    {
+        var billingMonth = invoice.BillingMonth.Date;
+        var monthEnd = billingMonth.AddMonths(1).AddDays(-1);
+        model.ContractStartDate = contract.StartDate.Date;
+        model.MoveOutInvoiceCode = invoice.InvoiceCode;
+        model.MoveOutInvoiceBillingMonth = billingMonth;
+        model.MoveOutInvoiceStartDate = invoice.BillingStartDate?.Date ?? billingMonth;
+        model.MoveOutInvoiceEndDate = invoice.BillingEndDate?.Date ?? monthEnd;
+        model.MoveOutInvoiceRentAmount = invoice.RentAmount;
+        model.MoveOutInvoiceGarbageFee = invoice.GarbageFee;
+        model.MoveOutInvoiceWifiFee = invoice.WifiFee;
+        model.MoveOutInvoiceDiscountAmount = invoice.DiscountAmount;
+        model.MoveOutInvoiceTotalAmount = invoice.TotalAmount;
+        model.MoveOutInvoiceElectricityReading = invoice.CurrentElectricityReading;
+        model.MoveOutInvoiceWaterReading = invoice.CurrentWaterReading;
     }
 
     private async Task<Invoice?> FindMoveOutMonthInvoiceAsync(int contractId, DateTime moveOutDate)
@@ -570,10 +633,13 @@ public class MoveOutController : Controller
     }
 
     private static string GetActiveTenantNames(RentalContract contract) =>
-        string.Join(", ", contract.ContractTenants.Where(item => item.IsActive)
+        contract.ContractTenants
             .OrderByDescending(item => item.IsPrimaryTenant)
+            .ThenByDescending(item => item.IsActive)
             .ThenBy(item => item.Tenant.FullName)
-            .Select(item => item.Tenant.FullName));
+            .Select(item => item.Tenant.FullName.Trim())
+            .FirstOrDefault(name => !string.IsNullOrWhiteSpace(name))
+        ?? string.Empty;
 
     private static MoveOutSettlementViewModel MapViewModel(MoveOutSettlement item) => new()
     {
@@ -581,7 +647,7 @@ public class MoveOutController : Controller
         ContractId = item.ContractId,
         ContractCode = item.ContractCodeSnapshot,
         RoomLabel = item.RoomLabelSnapshot,
-        TenantNames = item.TenantNamesSnapshot,
+        TenantNames = item.PrimaryTenantName,
         MoveOutDate = item.MoveOutDate,
         DepositAmount = item.DepositAmount,
         OutstandingInvoiceAmount = item.OutstandingInvoiceAmount,

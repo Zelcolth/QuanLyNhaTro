@@ -14,6 +14,10 @@ public class MoveOutSettlement
     public string RoomLabelSnapshot { get; set; } = string.Empty;
     [Required, StringLength(1000)]
     public string TenantNamesSnapshot { get; set; } = string.Empty;
+    [NotMapped]
+    public string PrimaryTenantName => TenantNamesSnapshot
+        .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+        .FirstOrDefault() ?? TenantNamesSnapshot;
     public DateTime MoveOutDate { get; set; }
     public decimal DepositAmount { get; set; }
     public decimal OutstandingInvoiceAmount { get; set; }
