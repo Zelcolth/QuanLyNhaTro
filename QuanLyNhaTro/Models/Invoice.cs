@@ -84,4 +84,7 @@ public class Invoice
     public RentalContract Contract { get; set; } = null!;
 
     public ICollection<Receipt> Receipts { get; set; } = new List<Receipt>();
+
+    public ICollection<InvoiceServiceItem> ServiceItems { get; set; }
+        = new List<InvoiceServiceItem>();
 }

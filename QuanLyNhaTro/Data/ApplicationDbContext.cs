@@ -22,6 +22,9 @@ public class ApplicationDbContext : DbContext
     public DbSet<Receipt> Receipts => Set<Receipt>();
     public DbSet<InvoicePeriodConfig> InvoicePeriodConfigs => Set<InvoicePeriodConfig>();
     public DbSet<MoveOutSettlement> MoveOutSettlements => Set<MoveOutSettlement>();
+    public DbSet<Service> Services => Set<Service>();
+    public DbSet<ContractService> ContractServices => Set<ContractService>();
+    public DbSet<InvoiceServiceItem> InvoiceServiceItems => Set<InvoiceServiceItem>();
     public DbSet<User> Users => Set<User>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -305,6 +308,142 @@ public class ApplicationDbContext : DbContext
             entity.HasOne(invoice => invoice.Contract)
                 .WithMany()
                 .HasForeignKey(invoice => invoice.ContractId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Service>(entity =>
+        {
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_Services_DefaultPrice", "[DefaultPrice] >= 0");
+                table.HasCheckConstraint("CK_Services_DefaultFreeQuantity", "[DefaultFreeQuantity] >= 0");
+            });
+
+            entity.Property(service => service.ServiceCode)
+                .HasMaxLength(50)
+                .IsRequired();
+
+            entity.Property(service => service.ServiceName)
+                .HasMaxLength(150)
+                .IsRequired();
+
+            entity.Property(service => service.UnitName)
+                .HasMaxLength(50);
+
+            entity.Property(service => service.DefaultPrice)
+                .HasColumnType("decimal(18,2)")
+                .HasDefaultValue(0m);
+
+            entity.Property(service => service.DefaultFreeQuantity)
+                .HasDefaultValue(0);
+
+            entity.Property(service => service.IsMandatory)
+                .HasDefaultValue(false);
+
+            entity.Property(service => service.IsActive)
+                .HasDefaultValue(true);
+
+            entity.Property(service => service.Description)
+                .HasMaxLength(500);
+
+            entity.HasIndex(service => service.ServiceCode)
+                .IsUnique();
+        });
+
+        modelBuilder.Entity<ContractService>(entity =>
+        {
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_ContractServices_Quantity", "[Quantity] >= 1");
+                table.HasCheckConstraint("CK_ContractServices_FreeQuantity", "[FreeQuantity] >= 0");
+                table.HasCheckConstraint("CK_ContractServices_UnitPrice", "[UnitPrice] >= 0");
+                table.HasCheckConstraint("CK_ContractServices_DateRange", "[EndDate] IS NULL OR [EndDate] >= [StartDate]");
+            });
+
+            entity.Property(item => item.Quantity)
+                .HasDefaultValue(1);
+
+            entity.Property(item => item.FreeQuantity)
+                .HasDefaultValue(0);
+
+            entity.Property(item => item.UnitPrice)
+                .HasColumnType("decimal(18,2)");
+
+            entity.Property(item => item.StartDate)
+                .HasColumnType("date");
+
+            entity.Property(item => item.EndDate)
+                .HasColumnType("date");
+
+            entity.Property(item => item.Notes)
+                .HasMaxLength(500);
+
+            entity.Property(item => item.CreatedAt)
+                .HasColumnType("datetime2");
+
+            entity.HasIndex(item => new { item.ContractId, item.ServiceId })
+                .IsUnique()
+                .HasFilter("[EndDate] IS NULL")
+                .HasDatabaseName("IX_ContractServices_ContractId_ServiceId_Open");
+
+            entity.HasIndex(item => new { item.ContractId, item.ServiceId, item.StartDate, item.EndDate })
+                .HasDatabaseName("IX_ContractServices_ContractId_ServiceId_StartDate_EndDate");
+
+            entity.HasIndex(item => item.ServiceId);
+
+            entity.HasOne(item => item.Contract)
+                .WithMany(contract => contract.ContractServices)
+                .HasForeignKey(item => item.ContractId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(item => item.Service)
+                .WithMany(service => service.ContractServices)
+                .HasForeignKey(item => item.ServiceId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<InvoiceServiceItem>(entity =>
+        {
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_InvoiceServiceItems_Quantity", "[Quantity] >= 1");
+                table.HasCheckConstraint("CK_InvoiceServiceItems_FreeQuantitySnapshot", "[FreeQuantitySnapshot] >= 0");
+                table.HasCheckConstraint("CK_InvoiceServiceItems_UnitPriceSnapshot", "[UnitPriceSnapshot] >= 0");
+                table.HasCheckConstraint("CK_InvoiceServiceItems_Amount", "[Amount] >= 0");
+            });
+
+            entity.Property(item => item.ServiceNameSnapshot)
+                .HasMaxLength(150)
+                .IsRequired();
+
+            entity.Property(item => item.UnitNameSnapshot)
+                .HasMaxLength(50);
+
+            entity.Property(item => item.Quantity)
+                .HasDefaultValue(1);
+
+            entity.Property(item => item.FreeQuantitySnapshot)
+                .HasDefaultValue(0);
+
+            entity.Property(item => item.UnitPriceSnapshot)
+                .HasColumnType("decimal(18,2)");
+
+            entity.Property(item => item.Amount)
+                .HasColumnType("decimal(18,2)");
+
+            entity.HasIndex(item => new { item.InvoiceId, item.ContractServiceId })
+                .IsUnique();
+
+            entity.HasIndex(item => item.ContractServiceId);
+
+            entity.HasOne(item => item.Invoice)
+                .WithMany(invoice => invoice.ServiceItems)
+                .HasForeignKey(item => item.InvoiceId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(item => item.ContractService)
+                .WithMany(contractService => contractService.InvoiceServiceItems)
+                .HasForeignKey(item => item.ContractServiceId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
     }

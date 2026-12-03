@@ -35,4 +35,7 @@ public class RentalContract
 
     public ICollection<ContractTenant> ContractTenants { get; set; }
         = new List<ContractTenant>();
+
+    public ICollection<ContractService> ContractServices { get; set; }
+        = new List<ContractService>();
 }
