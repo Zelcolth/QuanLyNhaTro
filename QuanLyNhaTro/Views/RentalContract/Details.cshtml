@@ -39,8 +39,9 @@
         .OrderByDescending(item => item.EndDate)
         .ThenBy(item => item.Service.ServiceName)
         .ToList();
-    var upcomingServiceIds = upcomingServices
-        .Select(item => item.ServiceId)
+    var scheduledChangeSourceIds = upcomingServices
+        .Where(item => item.PreviousContractServiceId.HasValue)
+        .Select(item => item.PreviousContractServiceId!.Value)
         .ToHashSet();
     var isContractActive = Model.Status == "Active";
 }
@@ -183,8 +184,8 @@
                         <tbody>
                         @foreach (var item in activeServices)
                         {
-                            var hasScheduledChange = upcomingServiceIds.Contains(item.ServiceId);
-                            var isStoppedToday = item.EndDate.HasValue && !hasScheduledChange;
+                            var hasScheduledChange = scheduledChangeSourceIds.Contains(item.ContractServiceId);
+                            var isStoppedToday = item.EndDate.HasValue && item.EndDate.Value.Date <= today;
                             <tr>
                                 <td>
                                     <div class="fw-semibold">@item.Service.ServiceName</div>
@@ -263,12 +264,7 @@
                         <tbody>
                         @foreach (var item in upcomingServices)
                         {
-                            var expectedPreviousEndDate = item.StartDate.Date.AddDays(-1);
-                            var isScheduledChange = Model.ContractServices.Any(other =>
-                                other.ContractServiceId != item.ContractServiceId
-                                && other.ServiceId == item.ServiceId
-                                && other.EndDate.HasValue
-                                && other.EndDate.Value.Date == expectedPreviousEndDate);
+                            var isScheduledChange = item.PreviousContractServiceId.HasValue;
                             <tr>
                                 <td>
                                     <div class="fw-semibold">@item.Service.ServiceName</div>

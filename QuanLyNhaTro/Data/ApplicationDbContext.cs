@@ -391,6 +391,8 @@ public class ApplicationDbContext : DbContext
 
             entity.HasIndex(item => item.ServiceId);
 
+            entity.HasIndex(item => item.PreviousContractServiceId);
+
             entity.HasOne(item => item.Contract)
                 .WithMany(contract => contract.ContractServices)
                 .HasForeignKey(item => item.ContractId)
@@ -399,6 +401,11 @@ public class ApplicationDbContext : DbContext
             entity.HasOne(item => item.Service)
                 .WithMany(service => service.ContractServices)
                 .HasForeignKey(item => item.ServiceId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne<ContractService>()
+                .WithMany()
+                .HasForeignKey(item => item.PreviousContractServiceId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 

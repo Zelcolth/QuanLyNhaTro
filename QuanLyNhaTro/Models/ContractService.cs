@@ -12,6 +12,8 @@ public class ContractService
 
     public int ServiceId { get; set; }
 
+    public int? PreviousContractServiceId { get; set; }
+
     [Range(1, int.MaxValue, ErrorMessage = "Số lượng đăng ký phải lớn hơn hoặc bằng 1.")]
     public int Quantity { get; set; } = 1;
 

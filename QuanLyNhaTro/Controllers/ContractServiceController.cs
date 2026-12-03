@@ -482,6 +482,7 @@ public class ContractServiceController : Controller
             {
                 ContractId = record.ContractId,
                 ServiceId = record.ServiceId,
+                PreviousContractServiceId = record.ContractServiceId,
                 Quantity = model.Quantity,
                 FreeQuantity = model.FreeQuantity,
                 UnitPrice = model.UnitPrice,
@@ -557,24 +558,36 @@ public class ContractServiceController : Controller
                     return RedirectToAction("Details", "RentalContract", new { id = target.ContractId });
                 }
 
-                var expectedPreviousEndDate = target.StartDate.Date.AddDays(-1);
-                var previousRecord = await _context.ContractServices
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(item =>
-                        item.ContractId == target.ContractId
-                        && item.ServiceId == target.ServiceId
-                        && item.ContractServiceId != target.ContractServiceId
-                        && item.EndDate == expectedPreviousEndDate);
-
-                if (previousRecord is not null)
+                if (target.PreviousContractServiceId.HasValue)
                 {
+                    var previousRecord = await _context.ContractServices
+                        .AsNoTracking()
+                        .FirstOrDefaultAsync(item =>
+                            item.ContractServiceId == target.PreviousContractServiceId.Value);
+
+                    var isValidPreviousRelation = previousRecord is not null
+                        && previousRecord.ContractServiceId != target.ContractServiceId
+                        && previousRecord.ContractId == target.ContractId
+                        && previousRecord.ServiceId == target.ServiceId
+                        && previousRecord.EndDate.HasValue
+                        && previousRecord.EndDate.Value.Date == target.StartDate.Date.AddDays(-1);
+
+                    if (!isValidPreviousRelation)
+                    {
+                        await transaction.RollbackAsync();
+                        TempData["ErrorMessage"] =
+                            "Không thể hủy điều chỉnh vì bản ghi dịch vụ trước đó không tồn tại hoặc không hợp lệ. Vui lòng kiểm tra lại lịch sử dịch vụ.";
+                        return RedirectToAction("Details", "RentalContract", new { id = target.ContractId });
+                    }
+
                     // Scheduled term change: preserve subscription continuity by restoring
                     // the previous terms on the future record instead of deleting it or reopening history.
-                    target.Quantity = previousRecord.Quantity;
+                    target.Quantity = previousRecord!.Quantity;
                     target.FreeQuantity = previousRecord.FreeQuantity;
                     target.UnitPrice = previousRecord.UnitPrice;
                     target.Notes = previousRecord.Notes;
                     target.EndDate = null;
+                    target.PreviousContractServiceId = null;
 
                     await _context.SaveChangesAsync();
                     await transaction.CommitAsync();
