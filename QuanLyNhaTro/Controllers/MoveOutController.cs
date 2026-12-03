@@ -40,7 +40,6 @@ public class MoveOutController : Controller
         model.HasCurrentMonthInvoice = invoice is not null;
         model.IsFinalReadingLocked = existing is not null && invoice is not null;
         model.IsInvoiceReconciled = invoice is not null || existing?.IsInvoiceReconciled == true;
-        model.GarbageFee = 0m;
 
         if (invoice is not null)
         {
@@ -126,7 +125,6 @@ public class MoveOutController : Controller
         model.DepositAmount = contract.Deposit;
         model.OutstandingInvoiceAmount = await CalculateOutstandingInvoiceDebtAsync(contract.ContractId);
         model.IsFinalReadingLocked = finalReadingLocked;
-        model.GarbageFee = 0m;
         model.HasCurrentMonthInvoice = await FindMoveOutMonthInvoiceAsync(contract.ContractId, lookupDate) is not null;
         model.IsInvoiceReconciled = model.HasCurrentMonthInvoice || existing?.IsInvoiceReconciled == true;
 
@@ -216,7 +214,6 @@ public class MoveOutController : Controller
         settlement.FinalWaterReading = model.FinalWaterReading;
         settlement.WaterUnitPrice = model.WaterUnitPrice;
         settlement.WaterAmount = model.WaterAmount;
-        settlement.GarbageFee = 0m;
         settlement.CleaningFee = model.CleaningFee;
         settlement.RepairFee = model.RepairFee;
         settlement.OtherFee = model.OtherFee;
@@ -396,8 +393,7 @@ public class MoveOutController : Controller
                 || settlement.ElectricityUnitPrice != moveOutMonthInvoice.ElectricityUnitPrice
                 || settlement.WaterUnitPrice != moveOutMonthInvoice.WaterUnitPrice
                 || settlement.ElectricityAmount != expectedElectricityAmount
-                || settlement.WaterAmount != expectedWaterAmount
-                || settlement.GarbageFee != 0m;
+                || settlement.WaterAmount != expectedWaterAmount;
 
             if (financialDataChanged)
             {
@@ -409,7 +405,6 @@ public class MoveOutController : Controller
                 settlement.WaterUnitPrice = moveOutMonthInvoice.WaterUnitPrice;
                 settlement.ElectricityAmount = expectedElectricityAmount;
                 settlement.WaterAmount = expectedWaterAmount;
-                settlement.GarbageFee = 0m;
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();
                 TempData["ErrorMessage"] = "Công nợ, khoản điều chỉnh hóa đơn hoặc tiền cọc đã thay đổi. Phiếu được cập nhật; vui lòng kiểm tra lại trước khi xác nhận.";
@@ -506,7 +501,6 @@ public class MoveOutController : Controller
             FinalWaterReading = defaultFinalWater,
             ElectricityUnitPrice = moveOutInvoice?.ElectricityUnitPrice ?? config?.ElectricityPrice ?? latestInvoice?.ElectricityUnitPrice ?? 0m,
             WaterUnitPrice = moveOutInvoice?.WaterUnitPrice ?? config?.WaterPrice ?? latestInvoice?.WaterUnitPrice ?? 0m,
-            GarbageFee = 0m,
             HasPreviousReading = baseline.Electricity.HasValue && baseline.Water.HasValue,
             HasCurrentMonthInvoice = moveOutInvoice is not null
         };
@@ -525,8 +519,7 @@ public class MoveOutController : Controller
         model.MoveOutInvoiceStartDate = invoice.BillingStartDate?.Date ?? billingMonth;
         model.MoveOutInvoiceEndDate = invoice.BillingEndDate?.Date ?? monthEnd;
         model.MoveOutInvoiceRentAmount = invoice.RentAmount;
-        model.MoveOutInvoiceGarbageFee = invoice.GarbageFee;
-        model.MoveOutInvoiceWifiFee = invoice.WifiFee;
+        model.MoveOutInvoiceServiceAmount = invoice.ServiceItems.Sum(item => item.Amount);
         model.MoveOutInvoiceDiscountAmount = invoice.DiscountAmount;
         model.MoveOutInvoiceTotalAmount = invoice.TotalAmount;
         model.MoveOutInvoiceElectricityReading = invoice.CurrentElectricityReading;
@@ -536,7 +529,9 @@ public class MoveOutController : Controller
     private async Task<Invoice?> FindMoveOutMonthInvoiceAsync(int contractId, DateTime moveOutDate)
     {
         var billingMonth = new DateTime(moveOutDate.Year, moveOutDate.Month, 1);
-        return await _context.Invoices.AsNoTracking()
+        return await _context.Invoices
+            .Include(item => item.ServiceItems)
+            .AsNoTracking()
             .FirstOrDefaultAsync(item =>
                 item.ContractId == contractId && item.BillingMonth == billingMonth);
     }
@@ -596,10 +591,9 @@ public class MoveOutController : Controller
         var water = decimal.Round(
             Math.Max(finalWaterReading - previousWaterReading, 0m) * invoice.WaterUnitPrice,
             0, MidpointRounding.AwayFromZero);
-        var garbage = ProrateAmount(invoice.GarbageFee, expectedDays, invoiceDays);
-        var wifi = ProrateAmount(invoice.WifiFee, expectedDays, invoiceDays);
+        var serviceAmount = invoice.ServiceItems.Sum(item => item.Amount);
         var discount = ProrateAmount(invoice.DiscountAmount, expectedDays, invoiceDays);
-        var expectedTotal = rent + electricity + water + garbage + wifi - discount;
+        var expectedTotal = rent + electricity + water + serviceAmount - discount;
 
         return expectedTotal - invoice.TotalAmount;
     }
@@ -659,7 +653,6 @@ public class MoveOutController : Controller
         PreviousWaterReading = item.PreviousWaterReading,
         FinalWaterReading = item.FinalWaterReading,
         WaterUnitPrice = item.WaterUnitPrice,
-        GarbageFee = item.GarbageFee,
         CleaningFee = item.CleaningFee,
         RepairFee = item.RepairFee,
         OtherFee = item.OtherFee,

@@ -36,8 +36,6 @@ public sealed class MoveOutSettlementViewModel
         Math.Max(FinalWaterReading - PreviousWaterReading, 0m) * WaterUnitPrice,
         0, MidpointRounding.AwayFromZero);
 
-    [Range(typeof(decimal), "0", "9999999999999999.99", ErrorMessage = "Phí rác không được âm.")]
-    public decimal GarbageFee { get; set; }
     [Range(typeof(decimal), "0", "9999999999999999.99", ErrorMessage = "Phí vệ sinh không được âm.")]
     public decimal CleaningFee { get; set; }
     [Range(typeof(decimal), "0", "9999999999999999.99", ErrorMessage = "Phí sửa chữa không được âm.")]
@@ -49,19 +47,12 @@ public sealed class MoveOutSettlementViewModel
     public string Status { get; set; } = "Draft";
     public bool HasPreviousReading { get; set; }
     public bool HasCurrentMonthInvoice { get; set; }
-    public decimal TotalDeductions => Status == "Confirmed" && !IsInvoiceReconciled
-        ? OutstandingInvoiceAmount + ElectricityAmount + WaterAmount + GarbageFee
-            + CleaningFee + RepairFee + OtherFee
-        : OutstandingInvoiceAmount + InvoiceAdjustmentAmount + CleaningFee + RepairFee + OtherFee;
-    public decimal InvoiceAdditionalCharge => Status == "Confirmed" && !IsInvoiceReconciled
-        ? 0m
-        : Math.Max(InvoiceAdjustmentAmount, 0m);
-    public decimal InvoiceRefundCredit => Status == "Confirmed" && !IsInvoiceReconciled
-        ? 0m
-        : Math.Max(-InvoiceAdjustmentAmount, 0m);
-    public decimal TotalPositiveDeductions => Status == "Confirmed" && !IsInvoiceReconciled
-        ? TotalDeductions
-        : OutstandingInvoiceAmount + InvoiceAdditionalCharge + CleaningFee + RepairFee + OtherFee;
+    public decimal TotalDeductions =>
+        OutstandingInvoiceAmount + InvoiceAdjustmentAmount + CleaningFee + RepairFee + OtherFee;
+    public decimal InvoiceAdditionalCharge => Math.Max(InvoiceAdjustmentAmount, 0m);
+    public decimal InvoiceRefundCredit => Math.Max(-InvoiceAdjustmentAmount, 0m);
+    public decimal TotalPositiveDeductions =>
+        OutstandingInvoiceAmount + InvoiceAdditionalCharge + CleaningFee + RepairFee + OtherFee;
     public decimal RefundAmount => Math.Max(DepositAmount - TotalDeductions, 0m);
     public decimal AdditionalAmountDue => Math.Max(TotalDeductions - DepositAmount, 0m);
 
@@ -72,8 +63,7 @@ public sealed class MoveOutSettlementViewModel
     public DateTime? MoveOutInvoiceStartDate { get; set; }
     public DateTime? MoveOutInvoiceEndDate { get; set; }
     public decimal? MoveOutInvoiceRentAmount { get; set; }
-    public decimal? MoveOutInvoiceGarbageFee { get; set; }
-    public decimal? MoveOutInvoiceWifiFee { get; set; }
+    public decimal? MoveOutInvoiceServiceAmount { get; set; }
     public decimal? MoveOutInvoiceDiscountAmount { get; set; }
     public decimal? MoveOutInvoiceTotalAmount { get; set; }
     public decimal? MoveOutInvoiceElectricityReading { get; set; }

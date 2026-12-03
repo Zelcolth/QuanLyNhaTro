@@ -23,7 +23,7 @@ public class MoveOutSettlement
     public decimal OutstandingInvoiceAmount { get; set; }
     // Signed difference between the correct final-month charges and the invoice already issued.
     public decimal InvoiceAdjustmentAmount { get; set; }
-    // False for legacy settlements, preserving their original deduction calculation.
+    // Marks whether the settlement has been reconciled against the move-out month invoice before confirmation.
     public bool IsInvoiceReconciled { get; set; }
     public decimal PreviousElectricityReading { get; set; }
     public decimal FinalElectricityReading { get; set; }
@@ -33,7 +33,6 @@ public class MoveOutSettlement
     public decimal FinalWaterReading { get; set; }
     public decimal WaterUnitPrice { get; set; }
     public decimal WaterAmount { get; set; }
-    public decimal GarbageFee { get; set; }
     public decimal CleaningFee { get; set; }
     public decimal RepairFee { get; set; }
     public decimal OtherFee { get; set; }
@@ -46,10 +45,8 @@ public class MoveOutSettlement
     public RentalContract Contract { get; set; } = null!;
 
     [NotMapped]
-    public decimal TotalDeductions => Status == "Confirmed" && !IsInvoiceReconciled
-        ? OutstandingInvoiceAmount + ElectricityAmount + WaterAmount + GarbageFee
-            + CleaningFee + RepairFee + OtherFee
-        : OutstandingInvoiceAmount + InvoiceAdjustmentAmount + CleaningFee + RepairFee + OtherFee;
+    public decimal TotalDeductions =>
+        OutstandingInvoiceAmount + InvoiceAdjustmentAmount + CleaningFee + RepairFee + OtherFee;
     [NotMapped]
     public decimal RefundAmount => Math.Max(DepositAmount - TotalDeductions, 0m);
     [NotMapped]

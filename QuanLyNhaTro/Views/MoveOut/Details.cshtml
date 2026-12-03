@@ -44,40 +44,45 @@
             <tbody>
                 <tr><th>Tiền đặt cọc</th><td class="text-end">@Model.DepositAmount.ToString("N0") đ</td></tr>
                 <tr><th>Công nợ hóa đơn chưa thanh toán</th><td class="text-end">@Model.OutstandingInvoiceAmount.ToString("N0") đ</td></tr>
-                @if (isConfirmed && !Model.IsInvoiceReconciled)
-                {
-                    <tr><th>Tiền điện (@Model.PreviousElectricityReading.ToString("N2") → @Model.FinalElectricityReading.ToString("N2") kWh)</th><td class="text-end">@Model.ElectricityAmount.ToString("N0") đ</td></tr>
-                    <tr><th>Tiền nước (@Model.PreviousWaterReading.ToString("N2") → @Model.FinalWaterReading.ToString("N2") m³)</th><td class="text-end">@Model.WaterAmount.ToString("N0") đ</td></tr>
-                    <tr><th>Phí rác</th><td class="text-end">@Model.GarbageFee.ToString("N0") đ</td></tr>
-                }
-                else
-                {
-                    <tr><th>Tiền điện đối chiếu (@Model.PreviousElectricityReading.ToString("N2") → @Model.FinalElectricityReading.ToString("N2") kWh)</th><td class="text-end">@Model.ElectricityAmount.ToString("N0") đ <small class="text-muted">(@(Model.HasCurrentMonthInvoice ? "đã tính trong hóa đơn" : "sẽ tính trong hóa đơn"))</small></td></tr>
-                    <tr><th>Tiền nước đối chiếu (@Model.PreviousWaterReading.ToString("N2") → @Model.FinalWaterReading.ToString("N2") m³)</th><td class="text-end">@Model.WaterAmount.ToString("N0") đ <small class="text-muted">(@(Model.HasCurrentMonthInvoice ? "đã tính trong hóa đơn" : "sẽ tính trong hóa đơn"))</small></td></tr>
-                    <tr>
-                        <th>
-                            Điều chỉnh hóa đơn tháng trả phòng
-                            @if (!string.IsNullOrWhiteSpace(Model.MoveOutInvoiceCode) && Model.MoveOutInvoiceTotalAmount.HasValue)
-                            {
-                                <div class="small fw-normal text-muted">
-                                    Hóa đơn @Model.MoveOutInvoiceCode (@Model.MoveOutInvoiceStartDate?.ToString("dd/MM") – @Model.MoveOutInvoiceEndDate?.ToString("dd/MM/yyyy")): @Model.MoveOutInvoiceTotalAmount.Value.ToString("N0") đ;
-                                    thực tế (@Model.ExpectedMoveOutStartDate?.ToString("dd/MM") – @Model.MoveOutDate.ToString("dd/MM/yyyy")): @Model.ExpectedMoveOutMonthTotal?.ToString("N0") đ
-                                </div>
-                            }
-                        </th>
-                        <td class="text-end fw-semibold">
-                            @(Model.InvoiceAdjustmentAmount > 0 ? "+" : "")@Model.InvoiceAdjustmentAmount.ToString("N0") đ
-                            @if (Model.InvoiceAdjustmentAmount < 0)
-                            {
-                                <div class="small fw-normal text-success">Hoàn lại do hóa đơn đã lập nhiều hơn thực tế</div>
-                            }
-                            else if (Model.InvoiceAdjustmentAmount > 0)
-                            {
-                                <div class="small fw-normal text-danger">Thu bổ sung do thực tế cao hơn hóa đơn</div>
-                            }
-                        </td>
-                    </tr>
-                }
+                <tr><th>Tiền điện đối chiếu (@Model.PreviousElectricityReading.ToString("N2") → @Model.FinalElectricityReading.ToString("N2") kWh)</th><td class="text-end">@Model.ElectricityAmount.ToString("N0") đ <small class="text-muted">(@(Model.HasCurrentMonthInvoice ? "đã tính trong hóa đơn" : "sẽ tính trong hóa đơn"))</small></td></tr>
+                <tr><th>Tiền nước đối chiếu (@Model.PreviousWaterReading.ToString("N2") → @Model.FinalWaterReading.ToString("N2") m³)</th><td class="text-end">@Model.WaterAmount.ToString("N0") đ <small class="text-muted">(@(Model.HasCurrentMonthInvoice ? "đã tính trong hóa đơn" : "sẽ tính trong hóa đơn"))</small></td></tr>
+                <tr>
+                    <th>Dịch vụ định kỳ</th>
+                    <td class="text-end">
+                        @if (Model.HasCurrentMonthInvoice)
+                        {
+                            <span>@((Model.MoveOutInvoiceServiceAmount ?? 0m).ToString("N0")) đ</span>
+                            <small class="text-muted">(đã tính trong hóa đơn)</small>
+                        }
+                        else
+                        {
+                            <small class="text-muted">Sẽ tính trong hóa đơn tháng trả phòng</small>
+                        }
+                    </td>
+                </tr>
+                <tr>
+                    <th>
+                        Điều chỉnh hóa đơn tháng trả phòng
+                        @if (!string.IsNullOrWhiteSpace(Model.MoveOutInvoiceCode) && Model.MoveOutInvoiceTotalAmount.HasValue)
+                        {
+                            <div class="small fw-normal text-muted">
+                                Hóa đơn @Model.MoveOutInvoiceCode (@Model.MoveOutInvoiceStartDate?.ToString("dd/MM") – @Model.MoveOutInvoiceEndDate?.ToString("dd/MM/yyyy")): @Model.MoveOutInvoiceTotalAmount.Value.ToString("N0") đ;
+                                thực tế (@Model.ExpectedMoveOutStartDate?.ToString("dd/MM") – @Model.MoveOutDate.ToString("dd/MM/yyyy")): @Model.ExpectedMoveOutMonthTotal?.ToString("N0") đ
+                            </div>
+                        }
+                    </th>
+                    <td class="text-end fw-semibold">
+                        @(Model.InvoiceAdjustmentAmount > 0 ? "+" : "")@Model.InvoiceAdjustmentAmount.ToString("N0") đ
+                        @if (Model.InvoiceAdjustmentAmount < 0)
+                        {
+                            <div class="small fw-normal text-success">Hoàn lại do hóa đơn đã lập nhiều hơn thực tế</div>
+                        }
+                        else if (Model.InvoiceAdjustmentAmount > 0)
+                        {
+                            <div class="small fw-normal text-danger">Thu bổ sung do thực tế cao hơn hóa đơn</div>
+                        }
+                    </td>
+                </tr>
                 <tr><th>Phí vệ sinh</th><td class="text-end">@Model.CleaningFee.ToString("N0") đ</td></tr>
                 <tr><th>Phí sửa chữa</th><td class="text-end">@Model.RepairFee.ToString("N0") đ</td></tr>
                 <tr><th>Chi phí khác</th><td class="text-end">@Model.OtherFee.ToString("N0") đ</td></tr>
@@ -109,17 +114,13 @@
 </div>
 
 <div class="alert alert-info">
-    @if (isConfirmed && !Model.IsInvoiceReconciled)
+    @if (!Model.HasCurrentMonthInvoice)
     {
-        <span>Phiếu quyết toán này được lập theo cách tính cũ trước khi hệ thống đối soát hóa đơn tháng trả phòng.</span>
-    }
-    else if (!Model.HasCurrentMonthInvoice)
-    {
-        <span>Tiền phòng, điện nước và phí định kỳ tháng trả phòng sẽ được đưa vào hóa đơn. Cần lập hóa đơn trước khi xác nhận trả phòng.</span>
+        <span>Tiền phòng, điện nước và dịch vụ định kỳ tháng trả phòng sẽ được đưa vào hóa đơn. Cần lập hóa đơn trước khi xác nhận trả phòng.</span>
     }
     else
     {
-        <span>Tiền phòng, điện nước và phí định kỳ tháng trả phòng đã được đối soát qua hóa đơn.</span>
+        <span>Tiền phòng, điện nước và dịch vụ định kỳ tháng trả phòng đã được đối soát qua hóa đơn.</span>
     }
     Việc thực tế hoàn tiền cọc hoặc thu thêm chưa được ghi nhận là giao dịch thanh toán.
 </div>

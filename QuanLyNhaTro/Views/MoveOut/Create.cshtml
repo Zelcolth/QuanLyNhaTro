@@ -115,8 +115,10 @@ else
         <div class="card-body">
             <div class="row g-3">
                 <div class="col-md-3">
-                    <label class="form-label">Phí rác</label>
-                    <input class="form-control" value="Tính trong hóa đơn tháng trả phòng" readonly />
+                    <label class="form-label">Dịch vụ định kỳ</label>
+                    <input class="form-control"
+                           value="@(Model.HasCurrentMonthInvoice ? $"{(Model.MoveOutInvoiceServiceAmount ?? 0m):N0} đ" : "Sẽ được tính trong hóa đơn tháng trả phòng")"
+                           readonly />
                 </div>
                 <div class="col-md-3">
                     <label class="form-label">Điều chỉnh hóa đơn tháng trả phòng</label>
@@ -206,8 +208,7 @@ else
             const invoiceStartDate = parseIsoDate("@(Model.MoveOutInvoiceStartDate?.ToString("yyyy-MM-dd") ?? "")");
             const invoiceEndDate = parseIsoDate("@(Model.MoveOutInvoiceEndDate?.ToString("yyyy-MM-dd") ?? "")");
             const invoiceRent = @((Model.MoveOutInvoiceRentAmount ?? 0m).ToString(System.Globalization.CultureInfo.InvariantCulture));
-            const invoiceGarbage = @((Model.MoveOutInvoiceGarbageFee ?? 0m).ToString(System.Globalization.CultureInfo.InvariantCulture));
-            const invoiceWifi = @((Model.MoveOutInvoiceWifiFee ?? 0m).ToString(System.Globalization.CultureInfo.InvariantCulture));
+            const invoiceService = @((Model.MoveOutInvoiceServiceAmount ?? 0m).ToString(System.Globalization.CultureInfo.InvariantCulture));
             const invoiceDiscount = @((Model.MoveOutInvoiceDiscountAmount ?? 0m).ToString(System.Globalization.CultureInfo.InvariantCulture));
             const invoiceTotal = @((Model.MoveOutInvoiceTotalAmount ?? 0m).ToString(System.Globalization.CultureInfo.InvariantCulture));
 
@@ -232,8 +233,7 @@ else
                 const expectedTotal = prorate(invoiceRent, expectedDays, invoiceDays)
                     + electricity
                     + water
-                    + prorate(invoiceGarbage, expectedDays, invoiceDays)
-                    + prorate(invoiceWifi, expectedDays, invoiceDays)
+                    + invoiceService
                     - prorate(invoiceDiscount, expectedDays, invoiceDays);
                 return expectedTotal - invoiceTotal;
             };

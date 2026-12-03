@@ -239,7 +239,6 @@ public class ApplicationDbContext : DbContext
             entity.Property(settlement => settlement.FinalWaterReading).HasColumnType("decimal(18,2)");
             entity.Property(settlement => settlement.WaterUnitPrice).HasColumnType("decimal(18,2)");
             entity.Property(settlement => settlement.WaterAmount).HasColumnType("decimal(18,2)");
-            entity.Property(settlement => settlement.GarbageFee).HasColumnType("decimal(18,2)");
             entity.Property(settlement => settlement.CleaningFee).HasColumnType("decimal(18,2)");
             entity.Property(settlement => settlement.RepairFee).HasColumnType("decimal(18,2)");
             entity.Property(settlement => settlement.OtherFee).HasColumnType("decimal(18,2)");
