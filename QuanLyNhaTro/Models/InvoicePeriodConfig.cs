@@ -13,8 +13,4 @@ public class InvoicePeriodConfig
     public decimal ElectricityPrice { get; set; }
 
     public decimal WaterPrice { get; set; }
-
-    public decimal GarbageFee { get; set; }
-
-    public decimal WifiFee { get; set; }
 }

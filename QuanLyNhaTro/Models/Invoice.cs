@@ -65,11 +65,6 @@ public class Invoice
 
     public decimal WaterAmount { get; set; }
 
-    public decimal GarbageFee { get; set; }
-
-    public decimal WifiFee { get; set; }
-
-
     public decimal DiscountAmount { get; set; }
 
     public decimal TotalAmount { get; set; }

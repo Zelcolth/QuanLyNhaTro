@@ -140,12 +140,6 @@ public class ApplicationDbContext : DbContext
             entity.Property(config => config.WaterPrice)
                 .HasColumnType("decimal(18,2)");
 
-            entity.Property(config => config.GarbageFee)
-                .HasColumnType("decimal(18,2)");
-
-            entity.Property(config => config.WifiFee)
-                .HasColumnType("decimal(18,2)");
-
             entity.Property(config => config.BankCode)
                 .HasMaxLength(50)
                 .HasColumnType("varchar(50)");
@@ -205,12 +199,6 @@ public class ApplicationDbContext : DbContext
                 .HasColumnType("decimal(18,2)");
 
             entity.Property(config => config.WaterPrice)
-                .HasColumnType("decimal(18,2)");
-
-            entity.Property(config => config.GarbageFee)
-                .HasColumnType("decimal(18,2)");
-
-            entity.Property(config => config.WifiFee)
                 .HasColumnType("decimal(18,2)");
 
             entity.HasIndex(config => config.BillingMonth)
@@ -291,8 +279,6 @@ public class ApplicationDbContext : DbContext
             entity.Property(invoice => invoice.CurrentWaterReading).HasColumnType("decimal(18,2)");
             entity.Property(invoice => invoice.WaterUnitPrice).HasColumnType("decimal(18,2)");
             entity.Property(invoice => invoice.WaterAmount).HasColumnType("decimal(18,2)");
-            entity.Property(invoice => invoice.GarbageFee).HasColumnType("decimal(18,2)");
-            entity.Property(invoice => invoice.WifiFee).HasColumnType("decimal(18,2)");
             entity.Property(invoice => invoice.DiscountAmount).HasColumnType("decimal(18,2)");
             entity.Property(invoice => invoice.TotalAmount).HasColumnType("decimal(18,2)");
 
