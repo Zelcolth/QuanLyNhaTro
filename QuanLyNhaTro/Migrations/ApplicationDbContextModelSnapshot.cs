@@ -42,6 +42,75 @@ namespace QuanLyNhaTro.Migrations
                     b.ToTable("Buildings");
                 });
 
+            modelBuilder.Entity("QuanLyNhaTro.Models.ContractService", b =>
+                {
+                    b.Property<int>("ContractServiceId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ContractServiceId"));
+
+                    b.Property<int>("ContractId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("FreeQuantity")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int?>("PreviousContractServiceId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Quantity")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
+                    b.Property<int>("ServiceId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("ContractServiceId");
+
+                    b.HasIndex("PreviousContractServiceId");
+
+                    b.HasIndex("ServiceId");
+
+                    b.HasIndex("ContractId", "ServiceId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ContractServices_ContractId_ServiceId_Open")
+                        .HasFilter("[EndDate] IS NULL");
+
+                    b.HasIndex("ContractId", "ServiceId", "StartDate", "EndDate")
+                        .HasDatabaseName("IX_ContractServices_ContractId_ServiceId_StartDate_EndDate");
+
+                    b.ToTable("ContractServices", t =>
+                        {
+                            t.HasCheckConstraint("CK_ContractServices_DateRange", "[EndDate] IS NULL OR [EndDate] >= [StartDate]");
+
+                            t.HasCheckConstraint("CK_ContractServices_FreeQuantity", "[FreeQuantity] >= 0");
+
+                            t.HasCheckConstraint("CK_ContractServices_Quantity", "[Quantity] >= 1");
+
+                            t.HasCheckConstraint("CK_ContractServices_UnitPrice", "[UnitPrice] >= 0");
+                        });
+                });
+
             modelBuilder.Entity("QuanLyNhaTro.Models.ContractTenant", b =>
                 {
                     b.Property<int>("ContractId")
@@ -115,9 +184,6 @@ namespace QuanLyNhaTro.Migrations
                     b.Property<decimal>("ElectricityUnitPrice")
                         .HasColumnType("decimal(18,2)");
 
-                    b.Property<decimal>("GarbageFee")
-                        .HasColumnType("decimal(18,2)");
-
                     b.Property<string>("InvoiceCode")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -163,9 +229,6 @@ namespace QuanLyNhaTro.Migrations
                     b.Property<decimal>("WaterUnitPrice")
                         .HasColumnType("decimal(18,2)");
 
-                    b.Property<decimal>("WifiFee")
-                        .HasColumnType("decimal(18,2)");
-
                     b.HasKey("InvoiceId");
 
                     b.HasIndex("BillingMonth");
@@ -193,13 +256,7 @@ namespace QuanLyNhaTro.Migrations
                     b.Property<decimal>("ElectricityPrice")
                         .HasColumnType("decimal(18,2)");
 
-                    b.Property<decimal>("GarbageFee")
-                        .HasColumnType("decimal(18,2)");
-
                     b.Property<decimal>("WaterPrice")
-                        .HasColumnType("decimal(18,2)");
-
-                    b.Property<decimal>("WifiFee")
                         .HasColumnType("decimal(18,2)");
 
                     b.HasKey("InvoicePeriodConfigId");
@@ -208,6 +265,64 @@ namespace QuanLyNhaTro.Migrations
                         .IsUnique();
 
                     b.ToTable("InvoicePeriodConfigs");
+                });
+
+            modelBuilder.Entity("QuanLyNhaTro.Models.InvoiceServiceItem", b =>
+                {
+                    b.Property<int>("InvoiceServiceItemId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("InvoiceServiceItemId"));
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("ContractServiceId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FreeQuantitySnapshot")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<int>("InvoiceId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Quantity")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
+                    b.Property<string>("ServiceNameSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("UnitNameSnapshot")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<decimal>("UnitPriceSnapshot")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("InvoiceServiceItemId");
+
+                    b.HasIndex("ContractServiceId");
+
+                    b.HasIndex("InvoiceId", "ContractServiceId")
+                        .IsUnique();
+
+                    b.ToTable("InvoiceServiceItems", t =>
+                        {
+                            t.HasCheckConstraint("CK_InvoiceServiceItems_Amount", "[Amount] >= 0");
+
+                            t.HasCheckConstraint("CK_InvoiceServiceItems_FreeQuantitySnapshot", "[FreeQuantitySnapshot] >= 0");
+
+                            t.HasCheckConstraint("CK_InvoiceServiceItems_Quantity", "[Quantity] >= 1");
+
+                            t.HasCheckConstraint("CK_InvoiceServiceItems_UnitPriceSnapshot", "[UnitPriceSnapshot] >= 0");
+                        });
                 });
 
             modelBuilder.Entity("QuanLyNhaTro.Models.MoveOutSettlement", b =>
@@ -248,9 +363,6 @@ namespace QuanLyNhaTro.Migrations
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("FinalWaterReading")
-                        .HasColumnType("decimal(18,2)");
-
-                    b.Property<decimal>("GarbageFee")
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("InvoiceAdjustmentAmount")
@@ -455,6 +567,65 @@ namespace QuanLyNhaTro.Migrations
                     b.ToTable("Rooms");
                 });
 
+            modelBuilder.Entity("QuanLyNhaTro.Models.Service", b =>
+                {
+                    b.Property<int>("ServiceId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ServiceId"));
+
+                    b.Property<int>("DefaultFreeQuantity")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<decimal>("DefaultPrice")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("IsMandatory")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("ServiceCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("ServiceName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("UnitName")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("ServiceId");
+
+                    b.HasIndex("ServiceCode")
+                        .IsUnique();
+
+                    b.ToTable("Services", t =>
+                        {
+                            t.HasCheckConstraint("CK_Services_DefaultFreeQuantity", "[DefaultFreeQuantity] >= 0");
+
+                            t.HasCheckConstraint("CK_Services_DefaultPrice", "[DefaultPrice] >= 0");
+                        });
+                });
+
             modelBuilder.Entity("QuanLyNhaTro.Models.SystemConfig", b =>
                 {
                     b.Property<int>("ConfigId")
@@ -478,13 +649,7 @@ namespace QuanLyNhaTro.Migrations
                     b.Property<decimal>("ElectricityPrice")
                         .HasColumnType("decimal(18,2)");
 
-                    b.Property<decimal>("GarbageFee")
-                        .HasColumnType("decimal(18,2)");
-
                     b.Property<decimal>("WaterPrice")
-                        .HasColumnType("decimal(18,2)");
-
-                    b.Property<decimal>("WifiFee")
                         .HasColumnType("decimal(18,2)");
 
                     b.HasKey("ConfigId");
@@ -608,6 +773,30 @@ namespace QuanLyNhaTro.Migrations
                     b.ToTable("UtilityReadings");
                 });
 
+            modelBuilder.Entity("QuanLyNhaTro.Models.ContractService", b =>
+                {
+                    b.HasOne("QuanLyNhaTro.Models.RentalContract", "Contract")
+                        .WithMany("ContractServices")
+                        .HasForeignKey("ContractId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("QuanLyNhaTro.Models.ContractService", null)
+                        .WithMany()
+                        .HasForeignKey("PreviousContractServiceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("QuanLyNhaTro.Models.Service", "Service")
+                        .WithMany("ContractServices")
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Contract");
+
+                    b.Navigation("Service");
+                });
+
             modelBuilder.Entity("QuanLyNhaTro.Models.ContractTenant", b =>
                 {
                     b.HasOne("QuanLyNhaTro.Models.RentalContract", "Contract")
@@ -636,6 +825,25 @@ namespace QuanLyNhaTro.Migrations
                         .IsRequired();
 
                     b.Navigation("Contract");
+                });
+
+            modelBuilder.Entity("QuanLyNhaTro.Models.InvoiceServiceItem", b =>
+                {
+                    b.HasOne("QuanLyNhaTro.Models.ContractService", "ContractService")
+                        .WithMany("InvoiceServiceItems")
+                        .HasForeignKey("ContractServiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("QuanLyNhaTro.Models.Invoice", "Invoice")
+                        .WithMany("ServiceItems")
+                        .HasForeignKey("InvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ContractService");
+
+                    b.Navigation("Invoice");
                 });
 
             modelBuilder.Entity("QuanLyNhaTro.Models.MoveOutSettlement", b =>
@@ -708,14 +916,28 @@ namespace QuanLyNhaTro.Migrations
                     b.Navigation("Rooms");
                 });
 
+            modelBuilder.Entity("QuanLyNhaTro.Models.ContractService", b =>
+                {
+                    b.Navigation("InvoiceServiceItems");
+                });
+
             modelBuilder.Entity("QuanLyNhaTro.Models.Invoice", b =>
                 {
                     b.Navigation("Receipts");
+
+                    b.Navigation("ServiceItems");
                 });
 
             modelBuilder.Entity("QuanLyNhaTro.Models.RentalContract", b =>
                 {
+                    b.Navigation("ContractServices");
+
                     b.Navigation("ContractTenants");
+                });
+
+            modelBuilder.Entity("QuanLyNhaTro.Models.Service", b =>
+                {
+                    b.Navigation("ContractServices");
                 });
 
             modelBuilder.Entity("QuanLyNhaTro.Models.TenantProfile", b =>
