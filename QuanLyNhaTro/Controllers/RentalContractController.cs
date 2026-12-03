@@ -1,3 +1,5 @@
+using System.Data;
+using System.Data.Common;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -333,6 +335,7 @@ public class RentalContractController : Controller
 
         var contract = await _context.RentalContracts
             .Include(item => item.ContractTenants)
+            .AsNoTracking()
             .FirstOrDefaultAsync(item => item.ContractId == id);
 
         if (contract is null)
@@ -392,18 +395,83 @@ public class RentalContractController : Controller
             return RedirectToAction(nameof(Edit), new { id });
         }
 
-        contract.Status = "Active";
+        var activationMonthStart = new DateTime(today.Year, today.Month, 1);
+        var registeredMandatoryServiceCount = 0;
 
-        await using var transaction = await _context.Database.BeginTransactionAsync();
+        await using var transaction = await _context.Database
+            .BeginTransactionAsync(IsolationLevel.Serializable);
 
         try
         {
-            await _context.SaveChangesAsync();
+            var updatedRows = await _context.RentalContracts
+                .Where(item => item.ContractId == contract.ContractId && item.Status == "Draft")
+                .ExecuteUpdateAsync(update => update.SetProperty(item => item.Status, "Active"));
+
+            if (updatedRows == 0)
+            {
+                await transaction.RollbackAsync();
+                TempData["ErrorMessage"] = "Hợp đồng đã được kích hoạt hoặc trạng thái đã thay đổi.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            if (await HasOverlappingActiveContractAsync(
+                contract.RoomId,
+                contract.StartDate,
+                contract.EndDate,
+                contract.ContractId))
+            {
+                await transaction.RollbackAsync();
+                TempData["ErrorMessage"] = "Phòng đã có hợp đồng đang hiệu lực bị chồng lấn thời gian.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            var mandatoryServices = await _context.Services
+                .AsNoTracking()
+                .Where(service => service.IsMandatory && service.IsActive)
+                .ToListAsync();
+
+            if (mandatoryServices.Count > 0)
+            {
+                var existingServiceIds = (await _context.ContractServices
+                    .AsNoTracking()
+                    .Where(item =>
+                        item.ContractId == contract.ContractId
+                        && (item.EndDate == null || item.EndDate >= activationMonthStart))
+                    .Select(item => item.ServiceId)
+                    .Distinct()
+                    .ToListAsync())
+                    .ToHashSet();
+
+                var createdAt = DateTime.Now;
+                var newSubscriptions = mandatoryServices
+                    .Where(service => !existingServiceIds.Contains(service.ServiceId))
+                    .Select(service => new ContractService
+                    {
+                        ContractId = contract.ContractId,
+                        ServiceId = service.ServiceId,
+                        PreviousContractServiceId = null,
+                        Quantity = 1,
+                        FreeQuantity = service.DefaultFreeQuantity,
+                        UnitPrice = service.DefaultPrice,
+                        StartDate = activationMonthStart,
+                        EndDate = null,
+                        Notes = null,
+                        CreatedAt = createdAt
+                    })
+                    .ToList();
+
+                if (newSubscriptions.Count > 0)
+                {
+                    _context.ContractServices.AddRange(newSubscriptions);
+                    registeredMandatoryServiceCount = newSubscriptions.Count;
+                }
+            }
+
             await SynchronizeRoomStatusAsync(contract.RoomId);
             await _context.SaveChangesAsync();
             await transaction.CommitAsync();
         }
-        catch (DbUpdateException)
+        catch (Exception ex) when (ex is DbUpdateException or DbException)
         {
             await transaction.RollbackAsync();
 
@@ -411,7 +479,9 @@ public class RentalContractController : Controller
             return RedirectToAction(nameof(Details), new { id });
         }
 
-        TempData["SuccessMessage"] = "Đã kích hoạt hợp đồng thuê.";
+        TempData["SuccessMessage"] = registeredMandatoryServiceCount > 0
+            ? $"Đã kích hoạt hợp đồng thuê và tự động đăng ký {registeredMandatoryServiceCount} dịch vụ bắt buộc."
+            : "Đã kích hoạt hợp đồng thuê.";
         return RedirectToAction(nameof(Details), new { id });
     }
 
