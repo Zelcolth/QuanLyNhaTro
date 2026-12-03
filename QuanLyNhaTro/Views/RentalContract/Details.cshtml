@@ -263,10 +263,18 @@
                         <tbody>
                         @foreach (var item in upcomingServices)
                         {
+                            var expectedPreviousEndDate = item.StartDate.Date.AddDays(-1);
+                            var isScheduledChange = Model.ContractServices.Any(other =>
+                                other.ContractServiceId != item.ContractServiceId
+                                && other.ServiceId == item.ServiceId
+                                && other.EndDate.HasValue
+                                && other.EndDate.Value.Date == expectedPreviousEndDate);
                             <tr>
                                 <td>
                                     <div class="fw-semibold">@item.Service.ServiceName</div>
-                                    <span class="badge text-bg-info text-dark">Sắp áp dụng</span>
+                                    <span class="badge text-bg-info text-dark">
+                                        @(isScheduledChange ? "Điều chỉnh sắp áp dụng" : "Sắp áp dụng")
+                                    </span>
                                     @if (!string.IsNullOrWhiteSpace(item.Notes))
                                     {
                                         <small class="d-block text-muted">@item.Notes</small>
@@ -289,10 +297,20 @@
                                               asp-route-id="@item.ContractServiceId"
                                               method="post" class="d-inline">
                                             @Html.AntiForgeryToken()
-                                            <button type="submit" class="btn btn-sm btn-outline-danger"
-                                                    onclick="return confirm('Xác nhận hủy đăng ký sắp áp dụng cho dịch vụ này?');">
-                                                Hủy đăng ký
-                                            </button>
+                                            @if (isScheduledChange)
+                                            {
+                                                <button type="submit" class="btn btn-sm btn-outline-danger"
+                                                        onclick="return confirm('Xác nhận hủy điều chỉnh đã lên lịch? Từ tháng áp dụng, dịch vụ sẽ tiếp tục sử dụng số lượng và đơn giá trước đó.');">
+                                                    Hủy thay đổi
+                                                </button>
+                                            }
+                                            else
+                                            {
+                                                <button type="submit" class="btn btn-sm btn-outline-danger"
+                                                        onclick="return confirm('Xác nhận hủy đăng ký dịch vụ sắp áp dụng? Bản đăng ký tương lai sẽ bị xóa nếu chưa có hóa đơn tham chiếu.');">
+                                                    Hủy đăng ký
+                                                </button>
+                                            }
                                         </form>
                                     </td>
                                 }

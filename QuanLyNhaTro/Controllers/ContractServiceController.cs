@@ -557,6 +557,33 @@ public class ContractServiceController : Controller
                     return RedirectToAction("Details", "RentalContract", new { id = target.ContractId });
                 }
 
+                var expectedPreviousEndDate = target.StartDate.Date.AddDays(-1);
+                var previousRecord = await _context.ContractServices
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(item =>
+                        item.ContractId == target.ContractId
+                        && item.ServiceId == target.ServiceId
+                        && item.ContractServiceId != target.ContractServiceId
+                        && item.EndDate == expectedPreviousEndDate);
+
+                if (previousRecord is not null)
+                {
+                    // Scheduled term change: preserve subscription continuity by restoring
+                    // the previous terms on the future record instead of deleting it or reopening history.
+                    target.Quantity = previousRecord.Quantity;
+                    target.FreeQuantity = previousRecord.FreeQuantity;
+                    target.UnitPrice = previousRecord.UnitPrice;
+                    target.Notes = previousRecord.Notes;
+                    target.EndDate = null;
+
+                    await _context.SaveChangesAsync();
+                    await transaction.CommitAsync();
+
+                    TempData["SuccessMessage"] =
+                        $"Đã hủy điều chỉnh đã lên lịch cho dịch vụ \"{target.Service.ServiceName}\". Từ {target.StartDate:dd/MM/yyyy}, dịch vụ tiếp tục áp dụng mức trước đó.";
+                    return RedirectToAction("Details", "RentalContract", new { id = target.ContractId });
+                }
+
                 _context.ContractServices.Remove(target);
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();
