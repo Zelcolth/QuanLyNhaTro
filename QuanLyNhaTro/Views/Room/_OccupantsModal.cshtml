@@ -91,11 +91,11 @@
                                 <strong>@assignment.Tenant.FullName</strong>
                                 @if (assignment.IsPrimaryTenant)
                                 {
-                                    <span class="badge text-bg-primary ms-1">Người đứng tên</span>
+                                    <span class="badge bg-primary text-white ms-1">Người đứng tên</span>
                                 }
                                 else
                                 {
-                                    <span class="badge text-bg-secondary ms-1">Người ở phụ</span>
+                                    <span class="badge bg-secondary text-white ms-1">Người ở phụ</span>
                                 }
                                 @if (!string.IsNullOrWhiteSpace(assignment.RelationshipToPrimaryTenant))
                                 {
@@ -139,7 +139,7 @@
                     <div class="border rounded p-2 mb-2">
                         <div class="d-flex justify-content-between align-items-center gap-2">
                             <strong>@assignment.Tenant.FullName</strong>
-                            <span class="badge text-bg-light">Đã rời đi</span>
+                            <span class="badge bg-light text-dark border">Đã rời đi</span>
                         </div>
                         <div class="small text-muted">
                             SĐT: @(string.IsNullOrWhiteSpace(assignment.Tenant.Phone) ? "Chưa có" : assignment.Tenant.Phone)

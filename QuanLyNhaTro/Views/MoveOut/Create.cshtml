@@ -33,7 +33,7 @@ else
 }
 <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
 
-<form asp-action="Create" method="post">
+<form id="moveOutForm" asp-action="Create" method="post">
     @Html.AntiForgeryToken()
     <input type="hidden" asp-for="ContractId" />
 
@@ -69,7 +69,7 @@ else
                 </div>
                 <div class="col-md-3">
                     <label asp-for="FinalElectricityReading" class="form-label">Chỉ số điện khi trả (kWh)</label>
-                    <input asp-for="FinalElectricityReading" type="number" min="@((Model.MoveOutInvoiceElectricityReading.HasValue && !Model.IsFinalReadingLocked ? Math.Max(Model.PreviousElectricityReading, Model.MoveOutInvoiceElectricityReading.Value) : Model.PreviousElectricityReading).ToString(System.Globalization.CultureInfo.InvariantCulture))" step="0.01" class="form-control meter-input" oninput="updateMoveOutAmounts()" onchange="updateMoveOutAmounts()" readonly="@(Model.IsFinalReadingLocked ? "readonly" : null)" />
+                    <input asp-for="FinalElectricityReading" type="number" min="@((Model.MoveOutInvoiceElectricityReading.HasValue && !Model.IsFinalReadingLocked ? Math.Max(Model.PreviousElectricityReading, Model.MoveOutInvoiceElectricityReading.Value) : Model.PreviousElectricityReading).ToString(System.Globalization.CultureInfo.InvariantCulture))" step="0.01" class="form-control meter-input" readonly="@(Model.IsFinalReadingLocked ? "readonly" : null)" />
                     @if (Model.MoveOutInvoiceElectricityReading.HasValue && !Model.IsFinalReadingLocked)
                     {
                         <div class="form-text">Hóa đơn tháng này đã chốt: @Model.MoveOutInvoiceElectricityReading.Value.ToString("N2") kWh.</div>
@@ -91,7 +91,7 @@ else
                 </div>
                 <div class="col-md-3">
                     <label asp-for="FinalWaterReading" class="form-label">Chỉ số nước khi trả (m³)</label>
-                    <input asp-for="FinalWaterReading" type="number" min="@((Model.MoveOutInvoiceWaterReading.HasValue && !Model.IsFinalReadingLocked ? Math.Max(Model.PreviousWaterReading, Model.MoveOutInvoiceWaterReading.Value) : Model.PreviousWaterReading).ToString(System.Globalization.CultureInfo.InvariantCulture))" step="0.01" class="form-control meter-input" oninput="updateMoveOutAmounts()" onchange="updateMoveOutAmounts()" readonly="@(Model.IsFinalReadingLocked ? "readonly" : null)" />
+                    <input asp-for="FinalWaterReading" type="number" min="@((Model.MoveOutInvoiceWaterReading.HasValue && !Model.IsFinalReadingLocked ? Math.Max(Model.PreviousWaterReading, Model.MoveOutInvoiceWaterReading.Value) : Model.PreviousWaterReading).ToString(System.Globalization.CultureInfo.InvariantCulture))" step="0.01" class="form-control meter-input" readonly="@(Model.IsFinalReadingLocked ? "readonly" : null)" />
                     @if (Model.MoveOutInvoiceWaterReading.HasValue && !Model.IsFinalReadingLocked)
                     {
                         <div class="form-text">Hóa đơn tháng này đã chốt: @Model.MoveOutInvoiceWaterReading.Value.ToString("N2") m³.</div>
@@ -178,7 +178,8 @@ else
     <partial name="_ValidationScriptsPartial" />
     <script>
         (() => {
-            const form = document.querySelector('form');
+            const form = document.getElementById("moveOutForm");
+            if (!form) return;
             const valueOf = id => {
                 const input = document.getElementById(id);
                 const value = Number.parseFloat(input?.value ?? "");
@@ -238,7 +239,7 @@ else
                 return expectedTotal - invoiceTotal;
             };
 
-            window.updateMoveOutAmounts = function () {
+            const updateMoveOutAmounts = () => {
                 const electricity = Math.round(Math.max(valueOf("FinalElectricityReading") - valueOf("PreviousElectricityReading"), 0) * electricityRate);
                 const water = Math.round(Math.max(valueOf("FinalWaterReading") - valueOf("PreviousWaterReading"), 0) * waterRate);
                 const adjustment = computeAdjustment(electricity, water);
@@ -264,12 +265,12 @@ else
                 }
                 document.getElementById("refundAmount").textContent = money(Math.max(deposit - netDeductions, 0));
                 document.getElementById("additionalAmount").textContent = money(Math.max(netDeductions - deposit, 0));
-            }
+            };
             form.querySelectorAll(".meter-input, .fee-input, #MoveOutDate").forEach(input => {
-                input.addEventListener("input", window.updateMoveOutAmounts);
-                input.addEventListener("change", window.updateMoveOutAmounts);
+                input.addEventListener("input", updateMoveOutAmounts);
+                input.addEventListener("change", updateMoveOutAmounts);
             });
-            window.updateMoveOutAmounts();
+            updateMoveOutAmounts();
         })();
     </script>
 }

@@ -149,14 +149,14 @@ else
                         @if (moveOutDatesByRoom.TryGetValue(room.RoomId, out var moveOutDate))
                         {
                             <div class="mt-1">
-                                <span class="badge text-bg-warning text-dark">Khách hẹn trả phòng</span>
+                                <span class="badge bg-warning text-dark">Khách hẹn trả phòng</span>
                                 <small class="d-block text-dark">Dự kiến @moveOutDate.ToString("dd/MM/yyyy")</small>
                             </div>
                         }
                         @if (expiringDatesByRoom.TryGetValue(room.RoomId, out var expiringDate))
                         {
                             <div class="mt-1">
-                                <span class="badge text-bg-danger text-dark">Hợp đồng sắp hết hiệu lực</span>
+                                <span class="badge bg-danger text-white">Hợp đồng sắp hết hiệu lực</span>
                                 <small class="d-block text-dark">Kết thúc @expiringDate.ToString("dd/MM/yyyy")</small>
                             </div>
                         }
@@ -164,15 +164,15 @@ else
                     <td>
                         @if (hasInvoiceForCurrentMonth)
                         {
-                            <span class="badge text-bg-success text-dark">Đã có HĐ</span>
+                            <span class="badge bg-success text-white">Đã có HĐ</span>
                         }
                         else if (hasBillableContractForCurrentMonth)
                         {
-                            <span class="badge text-bg-warning text-dark">Chưa lập HĐ</span>
+                            <span class="badge bg-warning text-dark">Chưa lập HĐ</span>
                         }
                         else
                         {
-                            <span class="badge text-bg-secondary text-dark">Không phát sinh</span>
+                            <span class="badge bg-secondary text-white">Không phát sinh</span>
                         }
                     </td>
                     <td class="text-end">

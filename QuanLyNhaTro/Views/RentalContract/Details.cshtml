@@ -229,7 +229,7 @@
                                         }
                                         else
                                         {
-                                            <span class="badge text-bg-secondary">Đã ngừng hôm nay</span>
+                                            <span class="badge bg-secondary text-white">Đã ngừng hôm nay</span>
                                         }
                                     </td>
                                 }
@@ -268,7 +268,7 @@
                             <tr>
                                 <td>
                                     <div class="fw-semibold">@item.Service.ServiceName</div>
-                                    <span class="badge text-bg-info text-dark">
+                                    <span class="badge bg-info text-dark">
                                         @(isScheduledChange ? "Điều chỉnh sắp áp dụng" : "Sắp áp dụng")
                                     </span>
                                     @if (!string.IsNullOrWhiteSpace(item.Notes))

@@ -11,6 +11,52 @@
     var paidPercent = Model.Invoices.Count == 0 ? 0 : Model.PaidCount * 100 / Model.Invoices.Count;
 }
 
+<style>
+    .invoice-table-wrap {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .invoice-table > :not(caption) > * > * {
+        padding: 0.4rem 0.35rem;
+    }
+
+    .invoice-table th {
+        font-size: 0.875rem;
+        line-height: 1.25;
+        vertical-align: middle;
+    }
+
+    .invoice-table .invoice-room-cell {
+        min-width: 9rem;
+    }
+
+    .invoice-table .invoice-tenant-cell {
+        min-width: 6.75rem;
+    }
+
+    .invoice-table .invoice-rent-cell {
+        min-width: 7.5rem;
+    }
+
+    .invoice-table .invoice-discount-cell {
+        min-width: 6.75rem;
+    }
+
+    .invoice-table .amount-input {
+        width: 100%;
+        min-width: 7rem;
+        padding-left: 0.35rem;
+        padding-right: 0.35rem;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .invoice-table .invoice-discount-cell .amount-input {
+        min-width: 6.25rem;
+    }
+</style>
+
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
     <div>
         <h1 class="mb-1">Hóa đơn tháng @Model.BillingMonthLabel</h1>
@@ -165,7 +211,8 @@
 }
 else
 {
-    <table class="table table-bordered table-striped table-hover align-middle w-100">
+    <div class="table-responsive invoice-table-wrap">
+        <table class="table table-bordered table-striped table-hover align-middle w-100 invoice-table mb-0">
             <thead class="table-light text-center">
                 <tr>
                     <th scope="col" aria-sort="none"><button type="button" class="btn btn-link p-0 fw-bold text-decoration-none text-dark sort-button" data-sort="room">Mã phòng <span data-sort-indicator aria-hidden="true">↕</span></button></th>
@@ -188,6 +235,13 @@ else
             @foreach (var invoice in Model.Invoices)
             {
                 var amountFormId = $"amount-form-{invoice.InvoiceId}";
+                var paymentBadgeClass = invoice.PaymentBadgeClass switch
+                {
+                    "text-bg-success" => "bg-success text-white",
+                    "text-bg-warning" => "bg-warning text-dark",
+                    "text-bg-secondary" => "bg-secondary text-white",
+                    _ => invoice.PaymentBadgeClass
+                };
 
                 <tr data-invoice-row
                     data-room-key="@invoice.RoomLabel"
@@ -200,28 +254,28 @@ else
                     data-electricity="@invoice.ElectricityAmount.ToString(CultureInfo.InvariantCulture)"
                     data-water="@invoice.WaterAmount.ToString(CultureInfo.InvariantCulture)"
                     data-service="@invoice.ServiceAmount.ToString(CultureInfo.InvariantCulture)">
-                    <td>
+                    <td class="invoice-room-cell">
                         <form id="@amountFormId" asp-action="UpdateAmounts" method="post">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="id" value="@invoice.InvoiceId" />
                             <input type="hidden" name="billingMonth" value="@Model.BillingMonth" />
                         </form>
-                        <div class="fw-semibold text-nowrap">@invoice.RoomLabel</div>
-                        <div class="text-muted small">@invoice.InvoiceCode</div>
-                        <div class="text-muted small">@invoice.BillingStartDate.ToString("dd/MM") – @invoice.BillingEndDate.ToString("dd/MM/yyyy")</div>
+                        <div class="fw-semibold">@invoice.RoomLabel</div>
+                        <div class="text-muted small text-nowrap">@invoice.InvoiceCode</div>
+                        <div class="text-muted small text-nowrap">@invoice.BillingStartDate.ToString("dd/MM") – @invoice.BillingEndDate.ToString("dd/MM/yyyy")</div>
                     </td>
                     <td class="text-nowrap">
-                        <span class="badge text-dark @invoice.PaymentBadgeClass">@invoice.PaymentStatusLabel</span>
+                        <span class="badge @paymentBadgeClass">@invoice.PaymentStatusLabel</span>
                         <div class="small text-muted mt-1">Đã thu: @invoice.PaidAmount.ToString("N0") đ</div>
                         @if (invoice.RemainingAmount > 0m)
                         {
                             <div class="small text-danger">Còn nợ: @invoice.RemainingAmount.ToString("N0") đ</div>
                         }
                     </td>
-                    <td>@invoice.TenantName</td>
-                    <td>
+                    <td class="invoice-tenant-cell">@invoice.TenantName</td>
+                    <td class="invoice-rent-cell">
                         <input form="@amountFormId" name="rentAmount" type="number"
-                               class="form-control amount-input" min="0" step="1000"
+                               class="form-control form-control-sm amount-input" min="0" step="1000"
                                value="@invoice.RentAmount.ToString(CultureInfo.InvariantCulture)"
                                aria-label="Tiền phòng" required disabled="@(invoice.HasPayments || invoice.IsPaid ? "disabled" : null)" />
                     </td>
@@ -242,9 +296,9 @@ else
                             <div class="small text-muted">Không có</div>
                         }
                     </td>
-                    <td>
+                    <td class="invoice-discount-cell">
                         <input form="@amountFormId" name="discountAmount" type="number"
-                               class="form-control amount-input" min="0" step="1000"
+                               class="form-control form-control-sm amount-input" min="0" step="1000"
                                value="@invoice.DiscountAmount.ToString(CultureInfo.InvariantCulture)"
                                aria-label="Tiền giảm trừ" required disabled="@(invoice.HasPayments || invoice.IsPaid ? "disabled" : null)" />
                     </td>
@@ -274,6 +328,7 @@ else
             }
             </tbody>
         </table>
+    </div>
 }
 
 @section Scripts {

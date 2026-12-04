@@ -33,7 +33,7 @@
     <div class="col-6 col-lg-3">
         <div class="card border-0 shadow-sm h-100">
             <div class="card-body">
-                <div class="small text-secondary mb-1">Đã từng thuê / chưa thuê</div>
+                <div class="small text-secondary mb-1">Đã từng thuê</div>
                 <div class="fs-3 fw-semibold">@ViewBag.FormerTenants</div>
             </div>
         </div>
@@ -112,15 +112,15 @@ else
                     <td>
                         @if (currentlyRentingTenantIds.Contains(tenant.TenantId))
                         {
-                            <span class="badge text-bg-success text-dark">Đang cư trú</span>
+                            <span class="badge bg-success text-white">Đang cư trú</span>
                         }
                         else if (formerTenantIds.Contains(tenant.TenantId))
                         {
-                            <span class="badge text-bg-secondary text-dark">Đã từng thuê</span>
+                            <span class="badge bg-secondary text-white">Đã từng thuê</span>
                         }
                         else
                         {
-                            <span class="badge text-bg-light text-dark">Chưa có lịch sử thuê</span>
+                            <span class="badge bg-light text-dark border">Chưa có lịch sử thuê</span>
                         }
                     </td>
                     <td class="text-end">
