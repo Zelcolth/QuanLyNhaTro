@@ -993,6 +993,78 @@ public class InvoiceController : Controller
     }
 
     [HttpGet]
+    public async Task<IActionResult> PrintAll(string? month, string? billingMonth)
+    {
+        var rawMonth = !string.IsNullOrWhiteSpace(month) ? month : billingMonth;
+        if (!TryParseBillingMonth(rawMonth, out var period))
+        {
+            TempData["ErrorMessage"] = "Vui lòng chọn kỳ hóa đơn hợp lệ để in.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var currentMonth = CurrentMonth();
+        if (period > currentMonth)
+        {
+            TempData["ErrorMessage"] = "Chưa có hóa đơn cho kỳ trong tương lai.";
+            return RedirectToAction(nameof(Index), new
+            {
+                billingMonth = currentMonth.ToString("yyyy-MM", CultureInfo.InvariantCulture)
+            });
+        }
+
+        var invoices = await _context.Invoices
+            .Where(invoice => invoice.BillingMonth == period)
+            .Include(invoice => invoice.Contract)
+                .ThenInclude(contract => contract.Room)
+                    .ThenInclude(room => room.Building)
+            .Include(invoice => invoice.Receipts)
+            .Include(invoice => invoice.ServiceItems)
+            .AsSplitQuery()
+            .AsNoTracking()
+            .ToListAsync();
+
+        if (invoices.Count == 0)
+        {
+            TempData["ErrorMessage"] = $"Chưa có hóa đơn nào trong kỳ {period:MM/yyyy} để in.";
+            return RedirectToAction(nameof(Index), new
+            {
+                billingMonth = period.ToString("yyyy-MM", CultureInfo.InvariantCulture)
+            });
+        }
+
+        var bankConfig = await _context.SystemConfigs
+            .AsNoTracking()
+            .OrderBy(item => item.ConfigId)
+            .FirstOrDefaultAsync();
+        var vietQrUrl = BuildStaticVietQrUrl(bankConfig);
+
+        var sortedInvoices = invoices
+            .OrderBy(invoice => invoice.Contract?.Room?.Building?.BuildingName ?? invoice.RoomLabelSnapshot, NaturalStringComparer.Instance)
+            .ThenBy(invoice => invoice.Contract?.Room?.RoomCode ?? invoice.RoomLabelSnapshot, NaturalStringComparer.Instance)
+            .ThenBy(invoice => invoice.InvoiceCode, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(invoice => invoice.InvoiceId)
+            .Select(invoice => new InvoicePrintItemViewModel
+            {
+                Invoice = invoice,
+                BankCode = bankConfig?.BankCode,
+                BankAccount = bankConfig?.BankAccount,
+                AccountName = bankConfig?.AccountName,
+                TransferContent = BuildTransferContent(invoice),
+                VietQrUrl = vietQrUrl
+            })
+            .ToList();
+
+        var model = new InvoicePrintAllViewModel
+        {
+            BillingMonth = period.ToString("yyyy-MM", CultureInfo.InvariantCulture),
+            BillingMonthDisplay = period.ToString("MM/yyyy", CultureInfo.InvariantCulture),
+            Invoices = sortedInvoices
+        };
+
+        return View(model);
+    }
+
+    [HttpGet]
     public async Task<IActionResult> Details(int id)
     {
         var invoice = await _context.Invoices
@@ -1212,5 +1284,90 @@ public class InvoiceController : Controller
 
         period = default;
         return false;
+    }
+
+    private sealed class NaturalStringComparer : IComparer<string?>
+    {
+        public static readonly NaturalStringComparer Instance = new();
+        private static readonly CultureInfo VietnameseCulture = CultureInfo.GetCultureInfo("vi-VN");
+
+        public int Compare(string? left, string? right)
+        {
+            if (ReferenceEquals(left, right))
+            {
+                return 0;
+            }
+
+            if (left is null)
+            {
+                return -1;
+            }
+
+            if (right is null)
+            {
+                return 1;
+            }
+
+            var leftIndex = 0;
+            var rightIndex = 0;
+
+            while (leftIndex < left.Length && rightIndex < right.Length)
+            {
+                if (char.IsDigit(left[leftIndex]) && char.IsDigit(right[rightIndex]))
+                {
+                    var leftStart = leftIndex;
+                    while (leftIndex < left.Length && char.IsDigit(left[leftIndex]))
+                    {
+                        leftIndex++;
+                    }
+
+                    var rightStart = rightIndex;
+                    while (rightIndex < right.Length && char.IsDigit(right[rightIndex]))
+                    {
+                        rightIndex++;
+                    }
+
+                    var leftNum = left.AsSpan(leftStart, leftIndex - leftStart).TrimStart('0');
+                    var rightNum = right.AsSpan(rightStart, rightIndex - rightStart).TrimStart('0');
+
+                    var lengthComparison = leftNum.Length.CompareTo(rightNum.Length);
+                    if (lengthComparison != 0)
+                    {
+                        return lengthComparison;
+                    }
+
+                    var digitComparison = leftNum.CompareTo(rightNum, StringComparison.Ordinal);
+                    if (digitComparison != 0)
+                    {
+                        return digitComparison;
+                    }
+
+                    continue;
+                }
+
+                var leftTextStart = leftIndex;
+                while (leftIndex < left.Length && !char.IsDigit(left[leftIndex]))
+                {
+                    leftIndex++;
+                }
+
+                var rightTextStart = rightIndex;
+                while (rightIndex < right.Length && !char.IsDigit(right[rightIndex]))
+                {
+                    rightIndex++;
+                }
+
+                var textComparison = VietnameseCulture.CompareInfo.Compare(
+                    left.AsSpan(leftTextStart, leftIndex - leftTextStart),
+                    right.AsSpan(rightTextStart, rightIndex - rightTextStart),
+                    CompareOptions.IgnoreCase);
+                if (textComparison != 0)
+                {
+                    return textComparison;
+                }
+            }
+
+            return left.Length.CompareTo(right.Length);
+        }
     }
 }
