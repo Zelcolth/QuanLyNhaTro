@@ -7,11 +7,15 @@
 <div class="row justify-content-center">
     <div class="col-12 col-lg-8 col-xl-7">
         <h1 class="h3 mb-1">Thông tin tài khoản</h1>
-        <p class="text-muted mb-4">Cập nhật thông tin cá nhân và bảo mật tài khoản quản lý.</p>
+        <p class="text-muted mb-4">Cập nhật thông tin cá nhân, tài khoản nhận tiền và bảo mật tài khoản quản lý.</p>
 
         @if (TempData["ProfileStatusMessage"] is string profileStatusMessage)
         {
             <div class="alert alert-success" role="alert">@profileStatusMessage</div>
+        }
+        @if (TempData["BankStatusMessage"] is string bankStatusMessage)
+        {
+            <div class="alert alert-success" role="alert">@bankStatusMessage</div>
         }
         @if (TempData["PasswordStatusMessage"] is string passwordStatusMessage)
         {
@@ -41,6 +45,42 @@
                     </div>
 
                     <button type="submit" class="btn btn-primary">Lưu thông tin</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white">
+                <strong>Thông tin tài khoản nhận tiền</strong>
+            </div>
+            <div class="card-body p-4">
+                <p class="text-muted small mb-3">
+                    Thông tin này được dùng để hiển thị tài khoản chuyển khoản và mã VietQR trên hóa đơn. Có thể để trống; nếu nhập thông tin nhận tiền, cần điền đủ cả ba trường.
+                </p>
+
+                <form asp-controller="Account" asp-action="UpdateBankInfo" method="post">
+                    @Html.AntiForgeryToken()
+                    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="BankInfo.BankCode" class="form-label"></label>
+                        <input asp-for="BankInfo.BankCode" class="form-control" autocomplete="off" />
+                        <span asp-validation-for="BankInfo.BankCode" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="BankInfo.BankAccount" class="form-label"></label>
+                        <input asp-for="BankInfo.BankAccount" class="form-control" inputmode="numeric" autocomplete="off" />
+                        <span asp-validation-for="BankInfo.BankAccount" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-4">
+                        <label asp-for="BankInfo.AccountName" class="form-label"></label>
+                        <input asp-for="BankInfo.AccountName" class="form-control" autocomplete="off" />
+                        <span asp-validation-for="BankInfo.AccountName" class="text-danger small"></span>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">Lưu thông tin ngân hàng</button>
                 </form>
             </div>
         </div>

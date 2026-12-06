@@ -21,23 +21,46 @@ public class ServiceController : Controller
     [HttpGet]
     public async Task<IActionResult> Index()
     {
-        var services = await _context.Services
-            .AsNoTracking()
-            .OrderByDescending(service => service.IsActive)
-            .ThenByDescending(service => service.IsMandatory)
-            .ThenBy(service => service.ServiceName)
-            .ThenBy(service => service.ServiceCode)
-            .ToListAsync();
+        return View(await BuildIndexViewModelAsync());
+    }
 
-        var usedServiceIds = await _context.ContractServices
-            .AsNoTracking()
-            .Select(item => item.ServiceId)
-            .Distinct()
-            .ToListAsync();
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateUtilityPrices(
+        [Bind(Prefix = "UtilityPrices")] UtilityPricingConfigViewModel model)
+    {
+        if (!ModelState.IsValid)
+        {
+            return View("Index", await BuildIndexViewModelAsync(model));
+        }
 
-        ViewBag.UsedServiceIds = usedServiceIds.ToHashSet();
+        var config = await _context.SystemConfigs
+            .OrderBy(item => item.ConfigId)
+            .FirstOrDefaultAsync();
 
-        return View(services);
+        if (config is null)
+        {
+            config = new SystemConfig();
+            _context.SystemConfigs.Add(config);
+        }
+
+        config.ElectricityPrice = model.ElectricityPrice;
+        config.WaterPrice = model.WaterPrice;
+
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            ModelState.AddModelError(
+                string.Empty,
+                "Không thể lưu đơn giá điện và nước. Vui lòng kiểm tra dữ liệu và thử lại.");
+            return View("Index", await BuildIndexViewModelAsync(model));
+        }
+
+        TempData["UtilityPriceSuccessMessage"] = "Đã lưu đơn giá điện và nước.";
+        return RedirectToAction(nameof(Index));
     }
 
     [HttpGet]
@@ -290,6 +313,47 @@ public class ServiceController : Controller
 
         TempData["SuccessMessage"] = $"Đã xóa dịch vụ \"{service.ServiceName}\" thành công.";
         return RedirectToAction(nameof(Index));
+    }
+
+    private async Task<ServiceIndexViewModel> BuildIndexViewModelAsync(
+        UtilityPricingConfigViewModel? utilityPrices = null)
+    {
+        var services = await _context.Services
+            .AsNoTracking()
+            .OrderByDescending(service => service.IsActive)
+            .ThenByDescending(service => service.IsMandatory)
+            .ThenBy(service => service.ServiceName)
+            .ThenBy(service => service.ServiceCode)
+            .ToListAsync();
+
+        var usedServiceIds = await _context.ContractServices
+            .AsNoTracking()
+            .Select(item => item.ServiceId)
+            .Distinct()
+            .ToListAsync();
+
+        if (utilityPrices is null)
+        {
+            var config = await _context.SystemConfigs
+                .AsNoTracking()
+                .OrderBy(item => item.ConfigId)
+                .FirstOrDefaultAsync();
+
+            utilityPrices = config is null
+                ? new UtilityPricingConfigViewModel()
+                : new UtilityPricingConfigViewModel
+                {
+                    ElectricityPrice = config.ElectricityPrice,
+                    WaterPrice = config.WaterPrice
+                };
+        }
+
+        return new ServiceIndexViewModel
+        {
+            Services = services,
+            UsedServiceIds = usedServiceIds.ToHashSet(),
+            UtilityPrices = utilityPrices
+        };
     }
 
     private static ServiceFormViewModel MapViewModel(Service service, bool isUsedByContracts)

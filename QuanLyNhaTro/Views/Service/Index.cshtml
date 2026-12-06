@@ -1,17 +1,22 @@
-@model IEnumerable<QuanLyNhaTro.Models.Service>
+@model QuanLyNhaTro.ViewModels.ServiceIndexViewModel
 
 @{
     ViewData["Title"] = "Quản lý dịch vụ";
-    var usedServiceIds = ViewBag.UsedServiceIds as HashSet<int> ?? new HashSet<int>();
+    var usedServiceIds = Model.UsedServiceIds;
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
-        <h1 class="mb-1">Quản lý danh mục dịch vụ</h1>
-        <p class="text-muted mb-0">Thiết lập các dịch vụ định kỳ của nhà trọ. Điện và nước tiếp tục ghi chỉ số riêng tại mục Điện nước.</p>
+        <h1 class="mb-1">Quản lý dịch vụ</h1>
+        <p class="text-muted mb-0">Thiết lập đơn giá điện, nước mặc định và quản lý danh mục dịch vụ định kỳ của nhà trọ.</p>
     </div>
     <a asp-action="Create" class="btn btn-primary">Thêm dịch vụ</a>
 </div>
+
+@if (TempData["UtilityPriceSuccessMessage"] is string utilityPriceSuccessMessage)
+{
+    <div class="alert alert-success" role="alert">@utilityPriceSuccessMessage</div>
+}
 
 @if (TempData["SuccessMessage"] is string successMessage)
 {
@@ -23,7 +28,40 @@
     <div class="alert alert-danger" role="alert">@errorMessage</div>
 }
 
-@if (!Model.Any())
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white">
+        <strong>Đơn giá điện và nước</strong>
+    </div>
+    <div class="card-body">
+        <p class="text-muted small mb-3">
+            Thiết lập đơn giá điện, nước áp dụng cho các kỳ hóa đơn mới chưa chốt đơn giá và các phiếu trả phòng chưa có hóa đơn kỳ tương ứng.
+            Điện và nước tiếp tục ghi chỉ số riêng tại mục <a asp-controller="UtilityReading" asp-action="Index">Điện nước</a>, không thuộc danh mục dịch vụ định kỳ bên dưới.
+        </p>
+        <form asp-controller="Service" asp-action="UpdateUtilityPrices" method="post">
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-md-5">
+                    <label asp-for="UtilityPrices.ElectricityPrice" class="form-label"></label>
+                    <input asp-for="UtilityPrices.ElectricityPrice" class="form-control" type="number" min="0.01" step="0.01" />
+                    <span asp-validation-for="UtilityPrices.ElectricityPrice" class="text-danger small"></span>
+                </div>
+                <div class="col-12 col-md-5">
+                    <label asp-for="UtilityPrices.WaterPrice" class="form-label"></label>
+                    <input asp-for="UtilityPrices.WaterPrice" class="form-control" type="number" min="0.01" step="0.01" />
+                    <span asp-validation-for="UtilityPrices.WaterPrice" class="text-danger small"></span>
+                </div>
+                <div class="col-12 col-md-2 d-grid">
+                    <button type="submit" class="btn btn-primary">Lưu đơn giá</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<h2 class="h5 mb-3">Danh mục dịch vụ định kỳ</h2>
+
+@if (!Model.Services.Any())
 {
     <div class="alert alert-info">Chưa có dịch vụ định kỳ nào. Nhấn "Thêm dịch vụ" để khởi tạo danh mục.</div>
 }
@@ -44,7 +82,7 @@ else
                 </tr>
             </thead>
             <tbody>
-            @foreach (var service in Model)
+            @foreach (var service in Model.Services)
             {
                 var isUsed = usedServiceIds.Contains(service.ServiceId);
                 <tr class="@(service.IsActive ? "" : "table-secondary")">
@@ -121,4 +159,8 @@ else
             </tbody>
         </table>
     </div>
+}
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
 }

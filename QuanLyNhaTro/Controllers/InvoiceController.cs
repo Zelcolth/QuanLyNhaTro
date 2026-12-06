@@ -456,7 +456,9 @@ public class InvoiceController : Controller
                     legacyPriceWarning = $"Kỳ {period:MM/yyyy} đã có hóa đơn với đơn giá điện hoặc nước không đồng nhất. Hệ thống dùng mức xuất hiện nhiều nhất làm bộ giá tham chiếu cho hóa đơn còn thiếu; vui lòng kiểm tra hóa đơn cũ.";
                 }
             }
-            else if (currentConfig is not null)
+            else if (currentConfig is not null
+                && currentConfig.ElectricityPrice > 0m
+                && currentConfig.WaterPrice > 0m)
             {
                 periodConfig = CreatePeriodConfigFromSystemConfig(period, currentConfig);
                 isNewPeriodConfig = true;
@@ -464,7 +466,7 @@ public class InvoiceController : Controller
             else
             {
                 await transaction.RollbackAsync();
-                TempData["ErrorMessage"] = "Chưa có cấu hình đơn giá. Hãy hoàn tất mục Cấu hình trước khi lập hóa đơn.";
+                TempData["ErrorMessage"] = "Chưa có cấu hình đơn giá điện, nước. Hãy cập nhật đơn giá tại mục Quản lý dịch vụ trước khi lập hóa đơn.";
                 return RedirectToAction(nameof(Index), new
                 {
                     billingMonth = period.ToString("yyyy-MM", CultureInfo.InvariantCulture)
