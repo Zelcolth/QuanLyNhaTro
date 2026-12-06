@@ -646,6 +646,10 @@ namespace QuanLyNhaTro.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("varchar(50)");
 
+                    b.Property<string>("BoardingHouseName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<decimal>("ElectricityPrice")
                         .HasColumnType("decimal(18,2)");
 

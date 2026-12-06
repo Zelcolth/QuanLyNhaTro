@@ -2,12 +2,14 @@
 
 @{
     ViewData["Title"] = "Đăng nhập";
+    var brandName = ViewData["BrandName"] as string ?? "Quản lý nhà trọ";
 }
 
 <div class="row justify-content-center">
     <div class="col-12 col-sm-10 col-md-7 col-lg-5 col-xl-4">
         <div class="card border-0 shadow-sm">
             <div class="card-body p-4 p-md-5">
+                <div class="text-center text-primary fw-semibold mb-1">@brandName</div>
                 <h1 class="h4 text-center mb-4">Đăng nhập hệ thống</h1>
                 <form asp-controller="Account" asp-action="Login" method="post">
                     <input type="hidden" name="returnUrl" value="@(ViewData["ReturnUrl"])" />

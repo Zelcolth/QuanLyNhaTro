@@ -16,5 +16,7 @@ namespace QuanLyNhaTro.Models
         public string? BankAccount { get; set; }
 
         public string? AccountName { get; set; }
+
+        public string? BoardingHouseName { get; set; }
     }
 }

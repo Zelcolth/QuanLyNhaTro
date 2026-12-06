@@ -7,11 +7,15 @@
 <div class="row justify-content-center">
     <div class="col-12 col-lg-8 col-xl-7">
         <h1 class="h3 mb-1">Thông tin tài khoản</h1>
-        <p class="text-muted mb-4">Cập nhật thông tin cá nhân, tài khoản nhận tiền và bảo mật tài khoản quản lý.</p>
+        <p class="text-muted mb-4">Cập nhật thông tin cá nhân, tên nhà trọ, tài khoản nhận tiền và bảo mật tài khoản quản lý.</p>
 
         @if (TempData["ProfileStatusMessage"] is string profileStatusMessage)
         {
             <div class="alert alert-success" role="alert">@profileStatusMessage</div>
+        }
+        @if (TempData["BoardingHouseStatusMessage"] is string boardingHouseStatusMessage)
+        {
+            <div class="alert alert-success" role="alert">@boardingHouseStatusMessage</div>
         }
         @if (TempData["BankStatusMessage"] is string bankStatusMessage)
         {
@@ -45,6 +49,34 @@
                     </div>
 
                     <button type="submit" class="btn btn-primary">Lưu thông tin</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white">
+                <strong>Thông tin nhà trọ</strong>
+            </div>
+            <div class="card-body p-4">
+                <p class="text-muted small mb-3">
+                    Chỉ cần nhập tên riêng của nhà trọ, giao diện website sẽ tự động ghép thành <strong>Quản lý nhà trọ &lt;tên&gt;</strong>. Để trống để quay về tên mặc định <strong>Quản lý nhà trọ</strong>.
+                </p>
+
+                <form asp-controller="Account" asp-action="UpdateBoardingHouseName" method="post">
+                    @Html.AntiForgeryToken()
+                    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+                    <div class="mb-4">
+                        <label asp-for="BoardingHouse.BoardingHouseName" class="form-label"></label>
+                        <div class="input-group">
+                            <span class="input-group-text">Quản lý nhà trọ</span>
+                            <input asp-for="BoardingHouse.BoardingHouseName" class="form-control"
+                                   placeholder="Ví dụ: An Phát" autocomplete="off" />
+                        </div>
+                        <span asp-validation-for="BoardingHouse.BoardingHouseName" class="text-danger small"></span>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
                 </form>
             </div>
         </div>

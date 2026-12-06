@@ -151,6 +151,10 @@ public class ApplicationDbContext : DbContext
             entity.Property(config => config.AccountName)
                 .HasMaxLength(100)
                 .HasColumnType("nvarchar(100)");
+
+            entity.Property(config => config.BoardingHouseName)
+                .HasMaxLength(100)
+                .HasColumnType("nvarchar(100)");
         });
 
         modelBuilder.Entity<Receipt>(entity =>

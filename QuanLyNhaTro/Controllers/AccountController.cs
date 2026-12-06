@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using QuanLyNhaTro.Data;
 using QuanLyNhaTro.Models;
+using QuanLyNhaTro.Services;
 using QuanLyNhaTro.ViewModels;
 
 namespace QuanLyNhaTro.Controllers;
@@ -15,13 +16,16 @@ public class AccountController : Controller
 {
     private readonly ApplicationDbContext _context;
     private readonly IPasswordHasher<User> _passwordHasher;
+    private readonly IBrandingService _brandingService;
 
     public AccountController(
         ApplicationDbContext context,
-        IPasswordHasher<User> passwordHasher)
+        IPasswordHasher<User> passwordHasher,
+        IBrandingService brandingService)
     {
         _context = context;
         _passwordHasher = passwordHasher;
+        _brandingService = brandingService;
     }
 
     [AllowAnonymous]
@@ -128,6 +132,60 @@ public class AccountController : Controller
         await SignInUserAsync(user);
 
         TempData["ProfileStatusMessage"] = "Đã cập nhật họ và tên tài khoản.";
+        return RedirectToAction(nameof(Settings));
+    }
+
+    [Authorize]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateBoardingHouseName(
+        [Bind(Prefix = "BoardingHouse")] BoardingHouseSettingsViewModel model)
+    {
+        var user = await GetSignedInUserAsync();
+        if (user is null)
+        {
+            await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            return RedirectToAction(nameof(Login));
+        }
+
+        if (!ModelState.IsValid)
+        {
+            return View("Settings", await BuildSettingsViewModelAsync(user, boardingHouse: model));
+        }
+
+        var normalizedName = string.IsNullOrEmpty(model.BoardingHouseName)
+            ? null
+            : model.BoardingHouseName.Trim();
+
+        var config = await _context.SystemConfigs
+            .OrderBy(item => item.ConfigId)
+            .FirstOrDefaultAsync();
+
+        if (config is null)
+        {
+            config = new SystemConfig();
+            _context.SystemConfigs.Add(config);
+        }
+
+        config.BoardingHouseName = normalizedName;
+
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            ModelState.AddModelError(
+                string.Empty,
+                "Không thể lưu tên nhà trọ. Vui lòng kiểm tra dữ liệu và thử lại.");
+            return View("Settings", await BuildSettingsViewModelAsync(user, boardingHouse: model));
+        }
+
+        _brandingService.InvalidateCache();
+
+        TempData["BoardingHouseStatusMessage"] = normalizedName is null
+            ? "Đã khôi phục tên nhà trọ về mặc định."
+            : "Đã lưu tên nhà trọ.";
         return RedirectToAction(nameof(Settings));
     }
 
@@ -241,16 +299,17 @@ public class AccountController : Controller
         User user,
         UpdateAccountProfileViewModel? profile = null,
         ChangePasswordViewModel? password = null,
-        BankAccountSettingsViewModel? bankInfo = null)
+        BankAccountSettingsViewModel? bankInfo = null,
+        BoardingHouseSettingsViewModel? boardingHouse = null)
     {
-        if (bankInfo is null)
+        if (bankInfo is null || boardingHouse is null)
         {
             var config = await _context.SystemConfigs
                 .AsNoTracking()
                 .OrderBy(item => item.ConfigId)
                 .FirstOrDefaultAsync();
 
-            bankInfo = config is null
+            bankInfo ??= config is null
                 ? new BankAccountSettingsViewModel()
                 : new BankAccountSettingsViewModel
                 {
@@ -258,12 +317,20 @@ public class AccountController : Controller
                     BankAccount = config.BankAccount,
                     AccountName = config.AccountName
                 };
+
+            boardingHouse ??= config is null
+                ? new BoardingHouseSettingsViewModel()
+                : new BoardingHouseSettingsViewModel
+                {
+                    BoardingHouseName = config.BoardingHouseName
+                };
         }
 
         return new AccountSettingsViewModel
         {
             Username = user.Username,
             Profile = profile ?? new UpdateAccountProfileViewModel { FullName = user.FullName },
+            BoardingHouse = boardingHouse,
             BankInfo = bankInfo,
             Password = password ?? new ChangePasswordViewModel()
         };
