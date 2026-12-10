@@ -9,7 +9,7 @@
 @if (Model.IsUsedByContracts)
 {
     <div class="alert alert-info" role="alert">
-        Dịch vụ này đã có hợp đồng đăng ký sử dụng. Để tránh làm thay đổi tên và đơn vị hiển thị của các hóa đơn trong tương lai, hệ thống tạm khóa chỉnh sửa <strong>Tên dịch vụ</strong> và <strong>Đơn vị tính</strong>. Bạn vẫn có thể cập nhật đơn giá mặc định, số lượng miễn phí mặc định, loại dịch vụ, trạng thái cung cấp và mô tả.
+        Dịch vụ này đã có hợp đồng đăng ký sử dụng. Để tránh làm thay đổi tên và đơn vị hiển thị trên các phiếu báo tiền trọ trong tương lai, hệ thống tạm khóa chỉnh sửa <strong>Tên dịch vụ</strong> và <strong>Đơn vị tính</strong>. Bạn vẫn có thể cập nhật đơn giá mặc định, số lượng miễn phí mặc định, loại dịch vụ, trạng thái cung cấp và mô tả.
     </div>
 }
 
@@ -21,12 +21,7 @@
             <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
 
             <div class="row g-3 mb-3">
-                <div class="col-md-4">
-                    <label asp-for="ServiceCode" class="form-label"></label>
-                    <input asp-for="ServiceCode" class="form-control bg-light" readonly />
-                    <div class="form-text">Mã dịch vụ được cố định sau khi tạo.</div>
-                </div>
-                <div class="col-md-5">
+                <div class="col-md-8">
                     <label asp-for="ServiceName" class="form-label"></label>
                     @if (Model.IsUsedByContracts)
                     {
@@ -38,7 +33,7 @@
                     }
                     <span asp-validation-for="ServiceName" class="text-danger small"></span>
                 </div>
-                <div class="col-md-3">
+                <div class="col-md-4">
                     <label asp-for="UnitName" class="form-label"></label>
                     @if (Model.IsUsedByContracts)
                     {

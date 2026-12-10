@@ -9,7 +9,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>In tất cả hóa đơn kỳ @Model.BillingMonthDisplay</title>
+    <title>In tất cả phiếu báo tiền trọ kỳ @Model.BillingMonthDisplay</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" asp-append-version="true" />
     <style>
         body { background: #f3f4f6; color: #212529; }
@@ -20,55 +20,20 @@
             background: #fff;
             border-bottom: 1px solid #dee2e6;
         }
-        .invoice-paper {
-            max-width: 850px;
-            margin: 28px auto;
-            padding: 40px 42px;
-            background: #fff;
-        }
+        .invoice-paper { max-width: 850px; margin: 32px auto; padding: 42px; background: #fff; }
         .invoice-table th, .invoice-table td { padding: 11px 12px; }
         .amount { white-space: nowrap; text-align: right; }
         .signature-space { height: 80px; }
         .fw-semibold { font-weight: 600; }
         @@media print {
-            @@page { size: A4 portrait; margin: 8mm 10mm; }
-            body { background: #fff; margin: 0; padding: 0; font-size: 12px; line-height: 1.35; }
-            .no-print { display: none !important; }
-            .invoice-paper {
-                max-width: none;
-                margin: 0;
-                padding: 0;
-                border: none !important;
-                border-radius: 0 !important;
-                box-shadow: none !important;
-            }
-            .invoice-sheet {
-                break-inside: avoid;
-                page-break-inside: avoid;
-            }
+            @@page { size: A5 portrait; margin: 10mm; }
+            body { background: #fff; }
+            .invoice-paper { max-width: none; margin: 0; padding: 0; }
             .invoice-sheet + .invoice-sheet {
                 break-before: page;
                 page-break-before: always;
             }
-            .invoice-sheet h1.h3 { font-size: 1.3rem; margin-bottom: 0.2rem !important; }
-            .invoice-sheet > .mb-4 { margin-bottom: 0.65rem !important; }
-            .invoice-sheet hr { margin: 0.55rem 0 !important; }
-            .invoice-sheet .row.g-3 { --bs-gutter-y: 0.45rem; }
-            .invoice-table { margin-bottom: 0.65rem !important; }
-            .invoice-table th, .invoice-table td { padding: 4.5px 8px; }
-            .invoice-bank-section { margin-top: 0.75rem !important; }
-            .invoice-bank-section h2 { font-size: 0.95rem; margin-bottom: 0.4rem !important; }
-            .invoice-bank-section img { max-width: 115px !important; }
-            .invoice-bank-section dl dt,
-            .invoice-bank-section dl dd { margin-bottom: 0.15rem; }
-            .invoice-signature-block { margin-top: 1.15rem !important; padding-top: 0.25rem !important; }
-            .signature-space { height: 48px; }
-            .invoice-table tr,
-            .invoice-bank-section,
-            .invoice-signature-block {
-                break-inside: avoid;
-                page-break-inside: avoid;
-            }
+            .no-print { display: none !important; }
             .table { --bs-table-bg: #fff; }
             .badge { border: 1px solid #777; color: #212529 !important; background: #fff !important; }
         }
@@ -78,8 +43,8 @@
     <header class="no-print print-toolbar py-3 px-3 mb-4 shadow-sm">
         <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2" style="max-width: 850px;">
             <div>
-                <div class="fw-semibold">Hóa đơn kỳ @Model.BillingMonthDisplay</div>
-                <div class="small text-muted">Tổng cộng @Model.Invoices.Count hóa đơn (mỗi hóa đơn 1 trang A4)</div>
+                <div class="fw-semibold">Phiếu báo tiền trọ kỳ @Model.BillingMonthDisplay</div>
+                <div class="small text-muted">Tổng cộng @Model.Invoices.Count phiếu báo</div>
             </div>
             <div class="d-flex flex-wrap gap-2">
                 <button type="button" class="btn btn-primary d-inline-flex align-items-center gap-2" onclick="window.print()">
@@ -87,7 +52,7 @@
                         <path d="M2.5 8a.5.5 0 1 0 0-1 .5.5 0 0 0 0 1z" />
                         <path d="M5 1a2 2 0 0 0-2 2v2H2a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h1v1a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-1h1a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-1V3a2 2 0 0 0-2-2H5zM4 3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2H4V3zm1 5a2 2 0 0 0-2 2v1H2a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v-1a2 2 0 0 0-2-2H5zm7 2v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1z" />
                     </svg>
-                    <span>In tất cả hóa đơn</span>
+                    <span>In tất cả phiếu báo tiền trọ</span>
                 </button>
                 <a class="btn btn-outline-secondary"
                    href="@Url.Action("Index", "Invoice", new { billingMonth = Model.BillingMonth })">Quay lại</a>

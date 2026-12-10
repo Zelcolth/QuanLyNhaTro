@@ -89,7 +89,7 @@ public class MoveOutController : Controller
                 || model.FinalWaterReading != existing.FinalWaterReading)
             {
                 ModelState.AddModelError(string.Empty,
-                    "Hóa đơn tháng trả phòng đã được lập theo ngày và chỉ số chốt đã lưu. Không thể thay đổi các thông tin này sau khi lập hóa đơn.");
+                    "Phiếu báo tiền trọ tháng trả phòng đã được lập theo ngày và chỉ số chốt đã lưu. Không thể thay đổi các thông tin này sau khi đã lập phiếu báo.");
             }
 
             model.MoveOutDate = existing!.MoveOutDate;
@@ -178,14 +178,14 @@ public class MoveOutController : Controller
                 "Chỉ số điện khi trả phòng không được nhỏ hơn chỉ số trước đó.");
         else if (invoice is not null && !finalReadingLocked && model.FinalElectricityReading < invoice.CurrentElectricityReading)
             ModelState.AddModelError(nameof(model.FinalElectricityReading),
-                $"Chỉ số điện khi trả phòng không được nhỏ hơn chỉ số đã ghi trên hóa đơn tháng {lookupDate:MM/yyyy} ({invoice.CurrentElectricityReading:N2} kWh).");
+                $"Chỉ số điện khi trả phòng không được nhỏ hơn chỉ số đã ghi trên phiếu báo tiền trọ tháng {lookupDate:MM/yyyy} ({invoice.CurrentElectricityReading:N2} kWh).");
 
         if (model.FinalWaterReading < model.PreviousWaterReading)
             ModelState.AddModelError(nameof(model.FinalWaterReading),
                 "Chỉ số nước khi trả phòng không được nhỏ hơn chỉ số trước đó.");
         else if (invoice is not null && !finalReadingLocked && model.FinalWaterReading < invoice.CurrentWaterReading)
             ModelState.AddModelError(nameof(model.FinalWaterReading),
-                $"Chỉ số nước khi trả phòng không được nhỏ hơn chỉ số đã ghi trên hóa đơn tháng {lookupDate:MM/yyyy} ({invoice.CurrentWaterReading:N2} m³).");
+                $"Chỉ số nước khi trả phòng không được nhỏ hơn chỉ số đã ghi trên phiếu báo tiền trọ tháng {lookupDate:MM/yyyy} ({invoice.CurrentWaterReading:N2} m³).");
         if (model.ElectricityUnitPrice <= 0m || model.WaterUnitPrice <= 0m)
             ModelState.AddModelError(string.Empty,
                 "Chưa có đơn giá điện hoặc nước để tính quyết toán. Vui lòng cấu hình đơn giá trước.");
@@ -233,8 +233,8 @@ public class MoveOutController : Controller
         }
 
         TempData["SuccessMessage"] = model.HasCurrentMonthInvoice
-            ? "Đã lưu phiếu quyết toán và đối soát với hóa đơn tháng trả phòng."
-            : "Đã lưu phiếu quyết toán. Tiếp theo hãy lập hóa đơn tháng trả phòng trước khi xác nhận.";
+            ? "Đã lưu phiếu quyết toán và đối soát với phiếu báo tiền trọ tháng trả phòng."
+            : "Đã lưu phiếu quyết toán. Tiếp theo hãy lập phiếu báo tiền trọ tháng trả phòng trước khi xác nhận.";
         return RedirectToAction(nameof(Details), new { id = settlement.SettlementId });
     }
 
@@ -366,7 +366,7 @@ public class MoveOutController : Controller
             settlement.ContractId, settlement.MoveOutDate);
         if (moveOutMonthInvoice is null)
         {
-            TempData["ErrorMessage"] = "Chưa có hóa đơn tháng trả phòng. Hãy lập hóa đơn cho tháng này trước khi xác nhận để tiền phòng, điện nước và phí định kỳ được đối soát đầy đủ.";
+            TempData["ErrorMessage"] = "Chưa có phiếu báo tiền trọ tháng trả phòng. Hãy lập phiếu báo tiền trọ cho tháng này trước khi xác nhận để tiền phòng, điện nước và phí định kỳ được đối soát đầy đủ.";
             return RedirectToAction(nameof(Details), new { id });
         }
 
@@ -407,7 +407,7 @@ public class MoveOutController : Controller
                 settlement.WaterAmount = expectedWaterAmount;
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();
-                TempData["ErrorMessage"] = "Công nợ, khoản điều chỉnh hóa đơn hoặc tiền cọc đã thay đổi. Phiếu được cập nhật; vui lòng kiểm tra lại trước khi xác nhận.";
+                TempData["ErrorMessage"] = "Công nợ, khoản điều chỉnh tiền trọ hoặc tiền cọc đã thay đổi. Phiếu được cập nhật; vui lòng kiểm tra lại trước khi xác nhận.";
                 return RedirectToAction(nameof(Details), new { id });
             }
 

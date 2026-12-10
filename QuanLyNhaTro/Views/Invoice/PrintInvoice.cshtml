@@ -19,7 +19,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Hóa đơn @Model.InvoiceCode</title>
+    <title>Phiếu báo tiền trọ @Model.InvoiceCode</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" asp-append-version="true" />
     <style>
         body { background: #f3f4f6; color: #212529; }
@@ -40,7 +40,7 @@
 </head>
 <body>
     <div class="no-print text-center py-3">
-        <button type="button" class="btn btn-primary" onclick="window.print()">In hóa đơn</button>
+        <button type="button" class="btn btn-primary" onclick="window.print()">In phiếu báo tiền trọ</button>
         <a class="btn btn-outline-secondary" href="@Url.Action("Details", "Invoice", new { id = Model.InvoiceId })">Quay lại</a>
     </div>
 

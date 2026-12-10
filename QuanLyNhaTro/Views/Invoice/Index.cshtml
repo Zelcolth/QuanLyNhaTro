@@ -2,7 +2,7 @@
 @using System.Globalization
 
 @{
-    ViewData["Title"] = "Quản lý hóa đơn";
+    ViewData["Title"] = "Quản lý phiếu báo tiền trọ";
     var billingPeriod = DateTime.ParseExact(Model.BillingMonth, "yyyy-MM", CultureInfo.InvariantCulture);
     var previousMonth = billingPeriod.AddMonths(-1);
     var nextMonth = billingPeriod.AddMonths(1);
@@ -59,7 +59,7 @@
 
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
     <div>
-        <h1 class="mb-1">Hóa đơn tháng @Model.BillingMonthLabel</h1>
+        <h1 class="mb-1">Phiếu báo tiền trọ tháng @Model.BillingMonthLabel</h1>
         <div class="text-muted">Quản lý và theo dõi thu tiền theo kỳ</div>
     </div>
 
@@ -76,7 +76,7 @@
                         <path d="M2.5 8a.5.5 0 1 0 0-1 .5.5 0 0 0 0 1z" />
                         <path d="M5 1a2 2 0 0 0-2 2v2H2a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h1v1a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-1h1a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-1V3a2 2 0 0 0-2-2H5zM4 3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2H4V3zm1 5a2 2 0 0 0-2 2v1H2a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v-1a2 2 0 0 0-2-2H5zm7 2v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1z" />
                     </svg>
-                    <span>In tất cả hóa đơn</span>
+                    <span>In tất cả phiếu báo tiền trọ</span>
                 </a>
             }
             else
@@ -87,7 +87,7 @@
                         <path d="M2.5 8a.5.5 0 1 0 0-1 .5.5 0 0 0 0 1z" />
                         <path d="M5 1a2 2 0 0 0-2 2v2H2a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h1v1a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-1h1a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-1V3a2 2 0 0 0-2-2H5zM4 3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2H4V3zm1 5a2 2 0 0 0-2 2v1H2a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v-1a2 2 0 0 0-2-2H5zm7 2v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1z" />
                     </svg>
-                    <span>In tất cả hóa đơn</span>
+                    <span>In tất cả phiếu báo tiền trọ</span>
                 </a>
             }
             <a asp-action="ExportExcel" asp-route-billingMonth="@Model.BillingMonth"
@@ -95,7 +95,7 @@
             <form asp-action="GenerateMonth" method="post" class="m-0">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="billingMonth" value="@Model.BillingMonth" />
-                <button type="submit" class="btn btn-primary">Lập hóa đơn</button>
+                <button type="submit" class="btn btn-primary">Lập phiếu báo tiền trọ</button>
             </form>
         </div>
     </div>
@@ -129,7 +129,7 @@
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
             <div class="d-flex flex-wrap align-items-center gap-2">
                 <a asp-action="Index" asp-route-billingMonth="@previousMonth.ToString("yyyy-MM")"
-                   class="btn btn-outline-secondary" aria-label="Xem kỳ hóa đơn trước">‹ Tháng trước</a>
+                   class="btn btn-outline-secondary" aria-label="Xem kỳ thu trước">‹ Tháng trước</a>
                 <form asp-action="Index" method="get" class="d-flex align-items-center gap-2">
                     <label class="form-label mb-0 fw-semibold" for="billingMonth">Kỳ:</label>
                     <input id="billingMonth" name="billingMonth" type="month" value="@Model.BillingMonth"
@@ -139,7 +139,7 @@
                 @if (canGoNext)
                 {
                     <a asp-action="Index" asp-route-billingMonth="@nextMonth.ToString("yyyy-MM")"
-                       class="btn btn-outline-secondary" aria-label="Xem kỳ hóa đơn sau">Tháng sau ›</a>
+                       class="btn btn-outline-secondary" aria-label="Xem kỳ thu sau">Tháng sau ›</a>
                 }
                 else
                 {
@@ -147,12 +147,12 @@
                 }
             </div>
             <div class="text-md-end">
-                <div class="fw-semibold">Hóa đơn tháng @billingPeriod.ToString("MM/yyyy")</div>
-                <div class="small text-muted" id="paidInvoiceCount">@Model.PaidCount/@Model.Invoices.Count hóa đơn đã thu đủ</div>
+                <div class="fw-semibold">Phiếu báo tiền trọ tháng @billingPeriod.ToString("MM/yyyy")</div>
+                <div class="small text-muted" id="paidInvoiceCount">@Model.PaidCount/@Model.Invoices.Count phiếu báo đã thu đủ</div>
             </div>
         </div>
         <div class="progress mt-3" style="height: 7px;" role="progressbar"
-             aria-label="Tiến độ thu tiền hóa đơn" aria-valuenow="@paidPercent"
+             aria-label="Tiến độ thu tiền trọ" aria-valuenow="@paidPercent"
              aria-valuemin="0" aria-valuemax="100">
             <div id="paidProgressBar" class="progress-bar bg-success" style="width: @paidPercent%"></div>
         </div>
@@ -210,26 +210,52 @@
     </div>
 </div>
 
-<div class="row g-2 align-items-end mb-3">
-    <div class="col-sm-6 col-md-4 col-lg-3">
-        <label for="roomFilter" class="form-label">Lọc theo phòng</label>
-        <select id="roomFilter" class="form-select">
-            <option value="">Tất cả phòng</option>
-            @foreach (var room in Model.RoomOptions)
-            {
-                <option value="@room">@room</option>
-            }
-        </select>
+@if (Model.Invoices.Count > 0)
+{
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body py-3">
+            <div class="row g-2 align-items-end">
+                <div class="col-12 col-md-4 col-lg-4">
+                    <label for="invoiceSearch" class="form-label mb-1 small fw-semibold">Tìm nhanh</label>
+                    <input id="invoiceSearch" type="search" class="form-control"
+                           placeholder="Mã phòng, tên khách thuê, mã phiếu..." />
+                </div>
+                <div class="col-sm-6 col-md-4 col-lg-3">
+                    <label for="buildingFilter" class="form-label mb-1 small fw-semibold">Khu nhà</label>
+                    <select id="buildingFilter" class="form-select">
+                        <option value="">Tất cả khu nhà</option>
+                        @foreach (var building in Model.BuildingOptions)
+                        {
+                            <option value="@building">@building</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-sm-6 col-md-4 col-lg-3">
+                    <label for="statusFilter" class="form-label mb-1 small fw-semibold">Trạng thái thu</label>
+                    <select id="statusFilter" class="form-select">
+                        <option value="">Tất cả trạng thái</option>
+                        <option value="outstanding">Còn nợ (chưa thu đủ)</option>
+                        <option value="0">Chưa thanh toán</option>
+                        <option value="1">Thanh toán một phần</option>
+                        <option value="2">Đã thanh toán</option>
+                    </select>
+                </div>
+                <div class="col-12 col-lg-2 d-flex align-items-center justify-content-lg-end gap-2">
+                    <button type="button" id="resetInvoiceFilters" class="btn btn-outline-secondary d-none text-nowrap">Đặt lại</button>
+                </div>
+            </div>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2 small text-muted">
+                <span>Có thể điều chỉnh tiền phòng và tiền giảm cho phiếu báo chưa thu. Các khoản dịch vụ định kỳ được cố định theo snapshot khi lập phiếu báo tiền trọ.</span>
+                <span id="invoiceFilterCount" class="fw-semibold text-dark text-nowrap"></span>
+            </div>
+        </div>
     </div>
-    <div class="col-12 col-md-8 col-lg-9 text-muted">
-        Có thể điều chỉnh tiền phòng và tiền giảm cho hóa đơn chưa thu. Các khoản dịch vụ định kỳ được cố định theo snapshot khi lập hóa đơn. Nợ của kỳ trước được theo dõi trên hóa đơn phát sinh, không cộng lại vào hóa đơn tháng mới.
-    </div>
-</div>
+}
 
 @if (Model.Invoices.Count == 0)
 {
     <div class="alert alert-info">
-        Chưa có hóa đơn kỳ @billingPeriod.ToString("MM/yyyy"). Nhập đủ chỉ số điện nước rồi chọn “Lập hóa đơn”.
+        Chưa có phiếu báo tiền trọ kỳ @billingPeriod.ToString("MM/yyyy"). Nhập đủ chỉ số điện nước rồi chọn “Lập phiếu báo tiền trọ”.
     </div>
 }
 else
@@ -268,6 +294,8 @@ else
 
                 <tr data-invoice-row
                     data-room-key="@invoice.RoomLabel"
+                    data-building="@invoice.BuildingName"
+                    data-search-text="@($"{invoice.RoomLabel} {invoice.TenantName} {invoice.InvoiceCode}")"
                     data-paid="@(invoice.IsPaid ? "true" : "false")"
                     data-total="@invoice.TotalAmount.ToString(CultureInfo.InvariantCulture)"
                     data-saved-total="@invoice.TotalAmount.ToString(CultureInfo.InvariantCulture)"
@@ -349,6 +377,11 @@ else
                     </td>
                 </tr>
             }
+                <tr id="noFilterMatchRow" class="d-none">
+                    <td colspan="14" class="text-center text-muted py-4">
+                        Không tìm thấy phiếu báo tiền trọ phù hợp với bộ lọc hiện tại.
+                    </td>
+                </tr>
             </tbody>
         </table>
     </div>
@@ -357,7 +390,12 @@ else
 @section Scripts {
     <script>
         (() => {
-            const roomFilter = document.getElementById("roomFilter");
+            const invoiceSearch = document.getElementById("invoiceSearch");
+            const buildingFilter = document.getElementById("buildingFilter");
+            const statusFilter = document.getElementById("statusFilter");
+            const resetFiltersButton = document.getElementById("resetInvoiceFilters");
+            const filterCountDisplay = document.getElementById("invoiceFilterCount");
+            const noFilterMatchRow = document.getElementById("noFilterMatchRow");
             const rows = Array.from(document.querySelectorAll("[data-invoice-row]"));
             const feedback = document.getElementById("paymentFeedback");
             const moneyFormatter = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
@@ -395,7 +433,7 @@ else
                 const paidCountDisplay = document.getElementById("paidInvoiceCount");
                 const paidProgressBar = document.getElementById("paidProgressBar");
                 if (paidCountDisplay) {
-                    paidCountDisplay.textContent = `${paidRows.length}/${rows.length} hóa đơn đã thu đủ`
+                    paidCountDisplay.textContent = `${paidRows.length}/${rows.length} phiếu báo đã thu đủ`
                         + (partialRows.length ? ` · ${partialRows.length} đang thu một phần` : "");
                 }
                 if (paidProgressBar) {
@@ -548,14 +586,64 @@ else
                 });
             });
 
-            if (roomFilter) {
-                roomFilter.addEventListener("change", () => {
-                    const selectedRoom = roomFilter.value;
-                    rows.forEach(row => {
-                        row.hidden = selectedRoom !== "" && row.dataset.roomKey !== selectedRoom;
-                    });
-                });
+            function normalizeSearchText(value) {
+                return (value || "")
+                    .normalize("NFD")
+                    .replace(/[\u0300-\u036f]/g, "")
+                    .replace(/đ/g, "d")
+                    .replace(/Đ/g, "d")
+                    .toLowerCase()
+                    .trim();
             }
+
+            rows.forEach(row => {
+                row.dataset.normalizedSearch = normalizeSearchText(row.dataset.searchText || row.dataset.roomKey || "");
+            });
+
+            function applyInvoiceFilters() {
+                const query = normalizeSearchText(invoiceSearch?.value || "");
+                const selectedBuilding = buildingFilter?.value || "";
+                const selectedStatus = statusFilter?.value || "";
+                const hasActiveFilter = query !== "" || selectedBuilding !== "" || selectedStatus !== "";
+
+                let visibleCount = 0;
+                rows.forEach(row => {
+                    const matchesQuery = query === "" || (row.dataset.normalizedSearch || "").includes(query);
+                    const matchesBuilding = selectedBuilding === "" || row.dataset.building === selectedBuilding;
+                    const paymentState = row.dataset.paymentState || "0";
+                    const matchesStatus = selectedStatus === ""
+                        || (selectedStatus === "outstanding" ? paymentState !== "2" : paymentState === selectedStatus);
+
+                    const visible = matchesQuery && matchesBuilding && matchesStatus;
+                    row.hidden = !visible;
+                    if (visible) visibleCount++;
+                });
+
+                if (noFilterMatchRow) {
+                    noFilterMatchRow.classList.toggle("d-none", visibleCount > 0);
+                }
+
+                if (resetFiltersButton) {
+                    resetFiltersButton.classList.toggle("d-none", !hasActiveFilter);
+                }
+
+                if (filterCountDisplay) {
+                    filterCountDisplay.textContent = hasActiveFilter
+                        ? `Đang hiển thị ${visibleCount}/${rows.length} phiếu báo`
+                        : `${rows.length} phiếu báo`;
+                }
+            }
+
+            invoiceSearch?.addEventListener("input", applyInvoiceFilters);
+            buildingFilter?.addEventListener("change", applyInvoiceFilters);
+            statusFilter?.addEventListener("change", applyInvoiceFilters);
+            resetFiltersButton?.addEventListener("click", () => {
+                if (invoiceSearch) invoiceSearch.value = "";
+                if (buildingFilter) buildingFilter.value = "";
+                if (statusFilter) statusFilter.value = "";
+                applyInvoiceFilters();
+                invoiceSearch?.focus();
+            });
 
             // Click the room or payment-status heading to sort ascending/descending.
             let activeSort = { key: null, direction: "asc" };
@@ -592,6 +680,9 @@ else
                 });
 
                 sortedRows.forEach(row => tbody.appendChild(row));
+                if (noFilterMatchRow) {
+                    tbody.appendChild(noFilterMatchRow);
+                }
 
                 document.querySelectorAll(".sort-button").forEach(button => {
                     const isActive = button.dataset.sort === key;
@@ -624,6 +715,7 @@ else
             });
 
             updateSummary();
+            applyInvoiceFilters();
         })();
     </script>
 }

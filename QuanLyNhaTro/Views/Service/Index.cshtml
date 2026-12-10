@@ -34,7 +34,7 @@
     </div>
     <div class="card-body">
         <p class="text-muted small mb-3">
-            Thiết lập đơn giá điện, nước áp dụng cho các kỳ hóa đơn mới chưa chốt đơn giá và các phiếu trả phòng chưa có hóa đơn kỳ tương ứng.
+            Thiết lập đơn giá điện, nước áp dụng cho các kỳ thu tiền mới chưa chốt đơn giá và các phiếu trả phòng chưa có phiếu báo tiền trọ kỳ tương ứng.
             Điện và nước tiếp tục ghi chỉ số riêng tại mục <a asp-controller="UtilityReading" asp-action="Index">Điện nước</a>, không thuộc danh mục dịch vụ định kỳ bên dưới.
         </p>
         <form asp-controller="Service" asp-action="UpdateUtilityPrices" method="post">
@@ -71,7 +71,6 @@ else
         <table class="table table-striped table-bordered align-middle">
             <thead class="table-light">
                 <tr>
-                    <th>Mã dịch vụ</th>
                     <th>Tên dịch vụ</th>
                     <th>Đơn vị tính</th>
                     <th class="text-end">Giá mặc định</th>
@@ -86,9 +85,8 @@ else
             {
                 var isUsed = usedServiceIds.Contains(service.ServiceId);
                 <tr class="@(service.IsActive ? "" : "table-secondary")">
-                    <td class="fw-semibold text-nowrap">@service.ServiceCode</td>
                     <td>
-                        <div>@service.ServiceName</div>
+                        <div class="fw-semibold">@service.ServiceName</div>
                         @if (!string.IsNullOrWhiteSpace(service.Description))
                         {
                             <small class="text-muted">@service.Description</small>

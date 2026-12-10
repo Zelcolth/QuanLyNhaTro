@@ -4,6 +4,8 @@
     ViewData["Title"] = "Quản lý người thuê";
     var linkedTenantIds = ViewBag.LinkedTenantIds as HashSet<int> ?? new HashSet<int>();
     var currentlyRentingTenantIds = ViewBag.CurrentlyRentingTenantIds as HashSet<int> ?? new HashSet<int>();
+    var currentRoomCodesByTenantId = ViewBag.CurrentRoomCodesByTenantId as Dictionary<int, string> ?? new Dictionary<int, string>();
+    var currentBuildingsByTenantId = ViewBag.CurrentBuildingsByTenantId as Dictionary<int, string> ?? new Dictionary<int, string>();
     var formerTenantIds = ViewBag.FormerTenantIds as HashSet<int> ?? new HashSet<int>();
     var exportBuildings = ViewBag.ExportBuildings as List<QuanLyNhaTro.Models.Building> ?? new List<QuanLyNhaTro.Models.Building>();
 }
@@ -90,9 +92,51 @@
 }
 else
 {
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body py-3">
+            <div class="row g-2 align-items-end">
+                <div class="col-12 col-md-4 col-lg-4">
+                    <label for="tenantSearch" class="form-label mb-1 small fw-semibold">Tìm nhanh</label>
+                    <input id="tenantSearch" type="search" class="form-control"
+                           placeholder="Họ tên, số điện thoại, CCCD, mã phòng..." />
+                </div>
+                <div class="col-sm-6 col-md-4 col-lg-3">
+                    <label for="tenantBuildingFilter" class="form-label mb-1 small fw-semibold">Khu nhà đang ở</label>
+                    <select id="tenantBuildingFilter" class="form-select">
+                        <option value="">Tất cả khu nhà</option>
+                        @foreach (var building in exportBuildings)
+                        {
+                            <option value="@building.BuildingName">@building.BuildingName</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-sm-6 col-md-4 col-lg-3">
+                    <label for="tenantStatusFilter" class="form-label mb-1 small fw-semibold">Quá trình thuê</label>
+                    <select id="tenantStatusFilter" class="form-select">
+                        <option value="">Tất cả</option>
+                        <option value="current">Đang cư trú</option>
+                        <option value="former">Đã từng thuê</option>
+                        <option value="none">Chưa có lịch sử thuê</option>
+                    </select>
+                </div>
+                <div class="col-12 col-lg-2 d-flex align-items-center justify-content-lg-end gap-2">
+                    <button type="button" id="resetTenantFilters" class="btn btn-outline-secondary d-none text-nowrap">Đặt lại</button>
+                </div>
+            </div>
+            <div class="d-flex justify-content-end mt-2 small">
+                <span id="tenantFilterCount" class="fw-semibold text-dark text-nowrap"></span>
+            </div>
+        </div>
+    </div>
+
     <table class="table table-striped table-bordered align-middle">
             <thead class="table-light">
                 <tr>
+                    <th scope="col" aria-sort="ascending">
+                        <button type="button" class="btn btn-link p-0 fw-bold text-decoration-none text-dark sort-button" data-sort="room">
+                            Mã phòng <span data-sort-indicator aria-hidden="true">↑</span>
+                        </button>
+                    </th>
                     <th>Họ và tên</th>
                     <th>Số điện thoại</th>
                     <th>Ngày sinh / Năm sinh</th>
@@ -104,7 +148,22 @@ else
             <tbody>
             @foreach (var tenant in Model)
             {
-                <tr>
+                var currentRoomCode = currentRoomCodesByTenantId.TryGetValue(tenant.TenantId, out var roomCode)
+                    ? roomCode
+                    : string.Empty;
+                var currentBuildings = currentBuildingsByTenantId.TryGetValue(tenant.TenantId, out var buildingNames)
+                    ? buildingNames
+                    : string.Empty;
+                var rentStatus = currentlyRentingTenantIds.Contains(tenant.TenantId)
+                    ? "current"
+                    : formerTenantIds.Contains(tenant.TenantId) ? "former" : "none";
+                <tr data-tenant-row
+                    data-room-code="@currentRoomCode"
+                    data-tenant-name="@tenant.FullName"
+                    data-buildings="@currentBuildings"
+                    data-rent-status="@rentStatus"
+                    data-search-text="@($"{currentRoomCode} {tenant.FullName} {tenant.Phone} {tenant.IdentityNumber}")">
+                    <td class="fw-semibold text-nowrap">@currentRoomCode</td>
                     <td>@tenant.FullName</td>
                     <td>@(string.IsNullOrWhiteSpace(tenant.Phone) ? "Chưa có" : tenant.Phone)</td>
                     <td>@(tenant.DateOfBirth?.ToString("dd/MM/yyyy") ?? (tenant.BirthYear.HasValue ? $"Năm {tenant.BirthYear.Value}" : "Chưa xác minh"))</td>
@@ -137,6 +196,150 @@ else
                     </td>
                 </tr>
             }
+                <tr id="noTenantFilterMatchRow" class="d-none">
+                    <td colspan="7" class="text-center text-muted py-4">
+                        Không tìm thấy người thuê phù hợp với bộ lọc hiện tại.
+                    </td>
+                </tr>
             </tbody>
         </table>
+}
+
+@section Scripts {
+    <script>
+        (() => {
+            const tenantSearch = document.getElementById("tenantSearch");
+            const buildingFilter = document.getElementById("tenantBuildingFilter");
+            const statusFilter = document.getElementById("tenantStatusFilter");
+            const resetButton = document.getElementById("resetTenantFilters");
+            const countDisplay = document.getElementById("tenantFilterCount");
+            const noMatchRow = document.getElementById("noTenantFilterMatchRow");
+            const rows = Array.from(document.querySelectorAll("[data-tenant-row]"));
+            if (rows.length === 0) return;
+
+            let activeSort = { key: "room", direction: "asc" };
+
+            function normalizeSearchText(value) {
+                return (value || "")
+                    .normalize("NFD")
+                    .replace(/[\u0300-\u036f]/g, "")
+                    .replace(/đ/g, "d")
+                    .replace(/Đ/g, "d")
+                    .toLowerCase()
+                    .trim();
+            }
+
+            rows.forEach(row => {
+                row.dataset.normalizedSearch = normalizeSearchText(row.dataset.searchText || "");
+            });
+
+            function applyTenantFilters() {
+                const query = normalizeSearchText(tenantSearch?.value || "");
+                const selectedBuilding = buildingFilter?.value || "";
+                const selectedStatus = statusFilter?.value || "";
+                const hasActiveFilter = query !== "" || selectedBuilding !== "" || selectedStatus !== "";
+
+                let visibleCount = 0;
+                rows.forEach(row => {
+                    const matchesQuery = query === "" || (row.dataset.normalizedSearch || "").includes(query);
+                    const rowBuildings = (row.dataset.buildings || "").split("|").filter(Boolean);
+                    const matchesBuilding = selectedBuilding === "" || rowBuildings.includes(selectedBuilding);
+                    const matchesStatus = selectedStatus === "" || row.dataset.rentStatus === selectedStatus;
+
+                    const visible = matchesQuery && matchesBuilding && matchesStatus;
+                    row.hidden = !visible;
+                    if (visible) visibleCount++;
+                });
+
+                if (noMatchRow) {
+                    noMatchRow.classList.toggle("d-none", visibleCount > 0);
+                }
+
+                if (resetButton) {
+                    resetButton.classList.toggle("d-none", !hasActiveFilter);
+                }
+
+                if (countDisplay) {
+                    countDisplay.textContent = hasActiveFilter
+                        ? `Đang hiển thị ${visibleCount}/${rows.length} người thuê`
+                        : `${rows.length} người thuê`;
+                }
+            }
+
+            function sortTenantRows(direction) {
+                const multiplier = direction === "asc" ? 1 : -1;
+                const tbody = document.querySelector("table tbody");
+                if (!tbody) return;
+
+                const sortedRows = [...rows].sort((a, b) => {
+                    const aRoom = (a.dataset.roomCode || "").trim();
+                    const bRoom = (b.dataset.roomCode || "").trim();
+
+                    if (aRoom === "" && bRoom !== "") return 1;
+                    if (aRoom !== "" && bRoom === "") return -1;
+
+                    if (aRoom !== "" && bRoom !== "") {
+                        const roomComparison = aRoom.localeCompare(bRoom, "vi", {
+                            numeric: true,
+                            sensitivity: "base"
+                        });
+                        if (roomComparison !== 0) return roomComparison * multiplier;
+                    }
+
+                    return (a.dataset.tenantName || "").localeCompare(
+                        b.dataset.tenantName || "",
+                        "vi",
+                        { sensitivity: "base" }
+                    );
+                });
+
+                sortedRows.forEach(row => tbody.appendChild(row));
+                if (noMatchRow) {
+                    tbody.appendChild(noMatchRow);
+                }
+
+                document.querySelectorAll(".sort-button").forEach(button => {
+                    const isActive = button.dataset.sort === "room";
+                    const indicator = button.querySelector("[data-sort-indicator]");
+                    if (indicator) {
+                        indicator.textContent = isActive
+                            ? (direction === "asc" ? "↑" : "↓")
+                            : "↕";
+                    }
+
+                    const heading = button.closest("th");
+                    if (heading) {
+                        heading.setAttribute(
+                            "aria-sort",
+                            isActive ? (direction === "asc" ? "ascending" : "descending") : "none"
+                        );
+                    }
+                });
+            }
+
+            document.querySelectorAll(".sort-button").forEach(button => {
+                button.addEventListener("click", () => {
+                    const key = button.dataset.sort;
+                    const direction = activeSort.key === key && activeSort.direction === "asc"
+                        ? "desc"
+                        : "asc";
+                    activeSort = { key, direction };
+                    sortTenantRows(direction);
+                });
+            });
+
+            tenantSearch?.addEventListener("input", applyTenantFilters);
+            buildingFilter?.addEventListener("change", applyTenantFilters);
+            statusFilter?.addEventListener("change", applyTenantFilters);
+            resetButton?.addEventListener("click", () => {
+                if (tenantSearch) tenantSearch.value = "";
+                if (buildingFilter) buildingFilter.value = "";
+                if (statusFilter) statusFilter.value = "";
+                applyTenantFilters();
+                tenantSearch?.focus();
+            });
+
+            applyTenantFilters();
+        })();
+    </script>
 }

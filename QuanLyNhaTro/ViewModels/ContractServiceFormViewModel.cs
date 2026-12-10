@@ -63,7 +63,6 @@ public class ContractServiceFormViewModel
 public class ServiceOptionViewModel
 {
     public int ServiceId { get; init; }
-    public string ServiceCode { get; init; } = string.Empty;
     public string ServiceName { get; init; } = string.Empty;
     public string? UnitName { get; init; }
     public decimal DefaultPrice { get; init; }

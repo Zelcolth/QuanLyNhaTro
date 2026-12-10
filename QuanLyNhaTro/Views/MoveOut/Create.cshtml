@@ -25,11 +25,11 @@
 }
 @if (Model.HasCurrentMonthInvoice)
 {
-    <div class="alert alert-info">Hóa đơn tháng trả phòng đã được lập. Tiền phòng, điện nước và phí định kỳ đã được tính trong hóa đơn; phiếu này chỉ đối soát chênh lệch hóa đơn và các khoản phát sinh thêm.</div>
+    <div class="alert alert-info">Phiếu báo tiền trọ tháng trả phòng đã được lập. Tiền phòng, điện nước và phí định kỳ đã được tính trong phiếu báo; phiếu này chỉ đối soát chênh lệch tiền trọ và các khoản phát sinh thêm.</div>
 }
 else
 {
-    <div class="alert alert-warning">Sau khi lưu phiếu bản nháp, hãy vào màn hình Hóa đơn và lập hóa đơn cho tháng trả phòng. Hệ thống chỉ cho xác nhận trả phòng sau khi có hóa đơn để tránh bỏ sót hoặc thu trùng tiền.</div>
+    <div class="alert alert-warning">Sau khi lưu phiếu bản nháp, hãy vào mục Tiền trọ và lập phiếu báo tiền trọ cho tháng trả phòng. Hệ thống chỉ cho xác nhận trả phòng sau khi có phiếu báo để tránh bỏ sót hoặc thu trùng tiền.</div>
 }
 <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
 
@@ -46,7 +46,7 @@ else
                     <input class="form-control" value="@Model.DepositAmount.ToString("N0")" readonly />
                 </div>
                 <div class="col-md-4">
-                    <label class="form-label">Công nợ hóa đơn chưa thanh toán</label>
+                    <label class="form-label">Công nợ tiền trọ chưa thanh toán</label>
                     <input class="form-control" value="@Model.OutstandingInvoiceAmount.ToString("N0")" readonly />
                 </div>
                 <div class="col-md-4">
@@ -72,7 +72,7 @@ else
                     <input asp-for="FinalElectricityReading" type="number" min="@((Model.MoveOutInvoiceElectricityReading.HasValue && !Model.IsFinalReadingLocked ? Math.Max(Model.PreviousElectricityReading, Model.MoveOutInvoiceElectricityReading.Value) : Model.PreviousElectricityReading).ToString(System.Globalization.CultureInfo.InvariantCulture))" step="0.01" class="form-control meter-input" readonly="@(Model.IsFinalReadingLocked ? "readonly" : null)" />
                     @if (Model.MoveOutInvoiceElectricityReading.HasValue && !Model.IsFinalReadingLocked)
                     {
-                        <div class="form-text">Hóa đơn tháng này đã chốt: @Model.MoveOutInvoiceElectricityReading.Value.ToString("N2") kWh.</div>
+                        <div class="form-text">Phiếu báo tiền trọ tháng này đã chốt: @Model.MoveOutInvoiceElectricityReading.Value.ToString("N2") kWh.</div>
                     }
                     <span asp-validation-for="FinalElectricityReading" class="text-danger"></span>
                 </div>
@@ -94,7 +94,7 @@ else
                     <input asp-for="FinalWaterReading" type="number" min="@((Model.MoveOutInvoiceWaterReading.HasValue && !Model.IsFinalReadingLocked ? Math.Max(Model.PreviousWaterReading, Model.MoveOutInvoiceWaterReading.Value) : Model.PreviousWaterReading).ToString(System.Globalization.CultureInfo.InvariantCulture))" step="0.01" class="form-control meter-input" readonly="@(Model.IsFinalReadingLocked ? "readonly" : null)" />
                     @if (Model.MoveOutInvoiceWaterReading.HasValue && !Model.IsFinalReadingLocked)
                     {
-                        <div class="form-text">Hóa đơn tháng này đã chốt: @Model.MoveOutInvoiceWaterReading.Value.ToString("N2") m³.</div>
+                        <div class="form-text">Phiếu báo tiền trọ tháng này đã chốt: @Model.MoveOutInvoiceWaterReading.Value.ToString("N2") m³.</div>
                     }
                     <span asp-validation-for="FinalWaterReading" class="text-danger"></span>
                 </div>
@@ -117,11 +117,11 @@ else
                 <div class="col-md-3">
                     <label class="form-label">Dịch vụ định kỳ</label>
                     <input class="form-control"
-                           value="@(Model.HasCurrentMonthInvoice ? $"{(Model.MoveOutInvoiceServiceAmount ?? 0m):N0} đ" : "Sẽ được tính trong hóa đơn tháng trả phòng")"
+                           value="@(Model.HasCurrentMonthInvoice ? $"{(Model.MoveOutInvoiceServiceAmount ?? 0m):N0} đ" : "Sẽ được tính trong phiếu báo tiền trọ tháng trả phòng")"
                            readonly />
                 </div>
                 <div class="col-md-3">
-                    <label class="form-label">Điều chỉnh hóa đơn tháng trả phòng</label>
+                    <label class="form-label">Điều chỉnh tiền trọ tháng trả phòng</label>
                     <input id="invoiceAdjustmentDisplay" class="form-control" value="@(Model.InvoiceAdjustmentAmount > 0 ? "+" : "")@Model.InvoiceAdjustmentAmount.ToString("N0") đ" readonly />
                 </div>
                 <div class="col-md-3">
@@ -156,11 +156,11 @@ else
                 <strong id="totalDeductions">@Model.TotalPositiveDeductions.ToString("N0") đ</strong>
             </div>
             <div id="invoiceRefundCreditRow" class="d-flex justify-content-between mb-2 @(Model.InvoiceRefundCredit > 0 ? "" : "d-none")">
-                <span>Hoàn lại do điều chỉnh hóa đơn tháng trả phòng</span>
+                <span>Hoàn lại do điều chỉnh tiền trọ tháng trả phòng</span>
                 <strong id="invoiceRefundCredit" class="text-success">+@Model.InvoiceRefundCredit.ToString("N0") đ</strong>
             </div>
             <div class="d-flex justify-content-between mb-2">
-                <span id="refundLabel">@(Model.InvoiceRefundCredit > 0 ? "Tổng tiền hoàn trả cho người thuê (cọc + hoàn hóa đơn − khấu trừ)" : "Tiền cọc được hoàn lại")</span>
+                <span id="refundLabel">@(Model.InvoiceRefundCredit > 0 ? "Tổng tiền hoàn trả cho người thuê (cọc + hoàn tiền trọ − khấu trừ)" : "Tiền cọc được hoàn lại")</span>
                 <strong id="refundAmount" class="text-success">@Model.RefundAmount.ToString("N0") đ</strong>
             </div>
             <div class="d-flex justify-content-between">
@@ -258,7 +258,7 @@ else
                 if (invoiceRefundCredit > 0) {
                     creditRow.classList.remove("d-none");
                     creditValue.textContent = "+" + money(invoiceRefundCredit);
-                    refundLabel.textContent = "Tổng tiền hoàn trả cho người thuê (cọc + hoàn hóa đơn − khấu trừ)";
+                    refundLabel.textContent = "Tổng tiền hoàn trả cho người thuê (cọc + hoàn tiền trọ − khấu trừ)";
                 } else {
                     creditRow.classList.add("d-none");
                     refundLabel.textContent = "Tiền cọc được hoàn lại";

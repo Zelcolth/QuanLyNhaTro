@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using QuanLyNhaTro.Data;
 using QuanLyNhaTro.Models;
@@ -80,13 +79,7 @@ public class ServiceController : Controller
     public async Task<IActionResult> Create(ServiceFormViewModel model)
     {
         NormalizeCreateInput(model);
-        ValidateNormalizedFields(model, validateCode: true, validateName: true);
-
-        if (!string.IsNullOrWhiteSpace(model.ServiceCode)
-            && await _context.Services.AsNoTracking().AnyAsync(service => service.ServiceCode == model.ServiceCode))
-        {
-            ModelState.AddModelError(nameof(model.ServiceCode), "Mã dịch vụ đã tồn tại. Vui lòng nhập mã khác.");
-        }
+        ValidateNormalizedFields(model, validateName: true);
 
         if (!ModelState.IsValid)
         {
@@ -95,7 +88,6 @@ public class ServiceController : Controller
 
         var service = new Service
         {
-            ServiceCode = model.ServiceCode,
             ServiceName = model.ServiceName,
             UnitName = model.UnitName,
             DefaultPrice = model.DefaultPrice,
@@ -111,20 +103,11 @@ public class ServiceController : Controller
         {
             await _context.SaveChangesAsync();
         }
-        catch (DbUpdateException exception)
+        catch (DbUpdateException)
         {
-            if (IsUniqueConstraintViolation(exception))
-            {
-                ModelState.AddModelError(
-                    nameof(model.ServiceCode),
-                    "Mã dịch vụ đã tồn tại (có thể vừa được tạo ở phiên khác). Vui lòng nhập mã khác.");
-            }
-            else
-            {
-                ModelState.AddModelError(
-                    string.Empty,
-                    "Không thể lưu dịch vụ. Vui lòng kiểm tra lại dữ liệu và thử lại.");
-            }
+            ModelState.AddModelError(
+                string.Empty,
+                "Không thể lưu dịch vụ. Vui lòng kiểm tra lại dữ liệu và thử lại.");
 
             return View(model);
         }
@@ -178,10 +161,6 @@ public class ServiceController : Controller
             .AsNoTracking()
             .AnyAsync(item => item.ServiceId == service.ServiceId);
 
-        // Keep ServiceCode immutable after creation to preserve business identity.
-        model.ServiceCode = service.ServiceCode;
-        ModelState.Remove(nameof(model.ServiceCode));
-
         // Lock ServiceName and UnitName once any contract registration references this service.
         if (isUsedByContracts)
         {
@@ -199,7 +178,7 @@ public class ServiceController : Controller
         model.Description = NormalizeOptionalText(model.Description);
         model.IsUsedByContracts = isUsedByContracts;
 
-        ValidateNormalizedFields(model, validateCode: false, validateName: !isUsedByContracts);
+        ValidateNormalizedFields(model, validateName: !isUsedByContracts);
 
         if (!ModelState.IsValid)
         {
@@ -323,7 +302,7 @@ public class ServiceController : Controller
             .OrderByDescending(service => service.IsActive)
             .ThenByDescending(service => service.IsMandatory)
             .ThenBy(service => service.ServiceName)
-            .ThenBy(service => service.ServiceCode)
+            .ThenBy(service => service.ServiceId)
             .ToListAsync();
 
         var usedServiceIds = await _context.ContractServices
@@ -361,7 +340,6 @@ public class ServiceController : Controller
         return new ServiceFormViewModel
         {
             ServiceId = service.ServiceId,
-            ServiceCode = service.ServiceCode,
             ServiceName = service.ServiceName,
             UnitName = service.UnitName,
             DefaultPrice = service.DefaultPrice,
@@ -375,7 +353,6 @@ public class ServiceController : Controller
 
     private static void NormalizeCreateInput(ServiceFormViewModel model)
     {
-        model.ServiceCode = model.ServiceCode?.Trim().ToUpperInvariant() ?? string.Empty;
         model.ServiceName = model.ServiceName?.Trim() ?? string.Empty;
         model.UnitName = NormalizeOptionalText(model.UnitName);
         model.Description = NormalizeOptionalText(model.Description);
@@ -383,15 +360,8 @@ public class ServiceController : Controller
 
     private void ValidateNormalizedFields(
         ServiceFormViewModel model,
-        bool validateCode,
         bool validateName)
     {
-        if (validateCode && string.IsNullOrWhiteSpace(model.ServiceCode))
-        {
-            ModelState.Remove(nameof(model.ServiceCode));
-            ModelState.AddModelError(nameof(model.ServiceCode), "Vui lòng nhập mã dịch vụ.");
-        }
-
         if (validateName && string.IsNullOrWhiteSpace(model.ServiceName))
         {
             ModelState.Remove(nameof(model.ServiceName));
@@ -403,11 +373,5 @@ public class ServiceController : Controller
     {
         var normalizedValue = value?.Trim();
         return string.IsNullOrWhiteSpace(normalizedValue) ? null : normalizedValue;
-    }
-
-    private static bool IsUniqueConstraintViolation(DbUpdateException exception)
-    {
-        return exception.InnerException is SqlException sqlException
-            && (sqlException.Number == 2601 || sqlException.Number == 2627);
     }
 }

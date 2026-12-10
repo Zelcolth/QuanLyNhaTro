@@ -322,6 +322,9 @@ public class RoomController : Controller
                 && contract.EndDate.Date >= today)
             .Include(contract => contract.ContractTenants)
                 .ThenInclude(assignment => assignment.Tenant)
+            .Include(contract => contract.ContractServices)
+                .ThenInclude(contractService => contractService.Service)
+            .AsSplitQuery()
             .AsNoTracking()
             .OrderByDescending(contract => contract.StartDate)
             .FirstOrDefaultAsync();

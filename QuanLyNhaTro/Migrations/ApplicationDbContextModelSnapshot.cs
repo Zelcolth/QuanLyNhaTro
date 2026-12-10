@@ -599,11 +599,6 @@ namespace QuanLyNhaTro.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(false);
 
-                    b.Property<string>("ServiceCode")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
                     b.Property<string>("ServiceName")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -614,9 +609,6 @@ namespace QuanLyNhaTro.Migrations
                         .HasColumnType("nvarchar(50)");
 
                     b.HasKey("ServiceId");
-
-                    b.HasIndex("ServiceCode")
-                        .IsUnique();
 
                     b.ToTable("Services", t =>
                         {

@@ -1,3 +1,4 @@
+using System.Globalization;
 using ClosedXML.Excel;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
@@ -38,15 +39,56 @@ public class TenantController : Controller
             .Select(assignment => assignment.TenantId)
             .Distinct()
             .ToListAsync();
-        var currentlyRentingTenantIds = await _context.ContractTenants
+        var currentlyRentingAssignments = await _context.ContractTenants
             .AsNoTracking()
             .Where(assignment => assignment.IsActive
                 && assignment.Contract.Status == "Active"
                 && assignment.Contract.StartDate.Date <= today
                 && assignment.Contract.EndDate.Date >= today)
-            .Select(assignment => assignment.TenantId)
-            .Distinct()
+            .Select(assignment => new
+            {
+                assignment.TenantId,
+                assignment.Contract.Room.RoomCode,
+                BuildingName = assignment.Contract.Room.Building.BuildingName
+            })
             .ToListAsync();
+        var currentRoomCodesByTenantId = currentlyRentingAssignments
+            .GroupBy(item => item.TenantId)
+            .ToDictionary(
+                group => group.Key,
+                group => string.Join(
+                    ", ",
+                    group.Select(item => item.RoomCode)
+                        .Where(code => !string.IsNullOrWhiteSpace(code))
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .OrderBy(code => code, NaturalRoomCodeComparer.Instance)));
+        var currentBuildingsByTenantId = currentlyRentingAssignments
+            .GroupBy(item => item.TenantId)
+            .ToDictionary(
+                group => group.Key,
+                group => string.Join(
+                    "|",
+                    group.Select(item => item.BuildingName?.Trim())
+                        .Where(name => !string.IsNullOrWhiteSpace(name))
+                        .Distinct(StringComparer.OrdinalIgnoreCase)));
+        var currentlyRentingTenantIds = currentRoomCodesByTenantId.Keys.ToList();
+
+        var vietnameseComparer = StringComparer.Create(
+            CultureInfo.GetCultureInfo("vi-VN"),
+            ignoreCase: true);
+        tenants = tenants
+            .OrderBy(tenant =>
+                currentRoomCodesByTenantId.TryGetValue(tenant.TenantId, out var code)
+                && !string.IsNullOrWhiteSpace(code)
+                    ? 0
+                    : 1)
+            .ThenBy(
+                tenant => currentRoomCodesByTenantId.TryGetValue(tenant.TenantId, out var code)
+                    ? code
+                    : string.Empty,
+                NaturalRoomCodeComparer.Instance)
+            .ThenBy(tenant => tenant.FullName, vietnameseComparer)
+            .ToList();
         var previouslyRentedTenantIds = await _context.ContractTenants
             .AsNoTracking()
             .Where(assignment => assignment.Contract.Status != "Draft"
@@ -65,6 +107,8 @@ public class TenantController : Controller
         ViewBag.FormerTenantIds = formerTenantIds;
         ViewBag.LinkedTenantIds = linkedTenantIds.ToHashSet();
         ViewBag.CurrentlyRentingTenantIds = currentlyRentingTenantIds.ToHashSet();
+        ViewBag.CurrentRoomCodesByTenantId = currentRoomCodesByTenantId;
+        ViewBag.CurrentBuildingsByTenantId = currentBuildingsByTenantId;
         ViewBag.ExportBuildings = await _context.Buildings
             .AsNoTracking()
             .OrderBy(building => building.BuildingName)
@@ -1230,5 +1274,90 @@ public class TenantController : Controller
         ModelState.AddModelError(
             field,
             "Năm sinh phải là số nguyên hợp lệ.");
+    }
+
+    private sealed class NaturalRoomCodeComparer : IComparer<string?>
+    {
+        public static readonly NaturalRoomCodeComparer Instance = new();
+        private static readonly CultureInfo VietnameseCulture = CultureInfo.GetCultureInfo("vi-VN");
+
+        public int Compare(string? left, string? right)
+        {
+            if (ReferenceEquals(left, right))
+            {
+                return 0;
+            }
+
+            if (left is null)
+            {
+                return -1;
+            }
+
+            if (right is null)
+            {
+                return 1;
+            }
+
+            var leftIndex = 0;
+            var rightIndex = 0;
+
+            while (leftIndex < left.Length && rightIndex < right.Length)
+            {
+                if (char.IsDigit(left[leftIndex]) && char.IsDigit(right[rightIndex]))
+                {
+                    var leftStart = leftIndex;
+                    while (leftIndex < left.Length && char.IsDigit(left[leftIndex]))
+                    {
+                        leftIndex++;
+                    }
+
+                    var rightStart = rightIndex;
+                    while (rightIndex < right.Length && char.IsDigit(right[rightIndex]))
+                    {
+                        rightIndex++;
+                    }
+
+                    var leftNum = left.AsSpan(leftStart, leftIndex - leftStart).TrimStart('0');
+                    var rightNum = right.AsSpan(rightStart, rightIndex - rightStart).TrimStart('0');
+
+                    var lengthComparison = leftNum.Length.CompareTo(rightNum.Length);
+                    if (lengthComparison != 0)
+                    {
+                        return lengthComparison;
+                    }
+
+                    var digitComparison = leftNum.CompareTo(rightNum, StringComparison.Ordinal);
+                    if (digitComparison != 0)
+                    {
+                        return digitComparison;
+                    }
+
+                    continue;
+                }
+
+                var leftTextStart = leftIndex;
+                while (leftIndex < left.Length && !char.IsDigit(left[leftIndex]))
+                {
+                    leftIndex++;
+                }
+
+                var rightTextStart = rightIndex;
+                while (rightIndex < right.Length && !char.IsDigit(right[rightIndex]))
+                {
+                    rightIndex++;
+                }
+
+                var textComparison = VietnameseCulture.CompareInfo.Compare(
+                    left.AsSpan(leftTextStart, leftIndex - leftTextStart),
+                    right.AsSpan(rightTextStart, rightIndex - rightTextStart),
+                    CompareOptions.IgnoreCase);
+                if (textComparison != 0)
+                {
+                    return textComparison;
+                }
+            }
+
+            return left.Length.CompareTo(right.Length);
+        }
     }
 }

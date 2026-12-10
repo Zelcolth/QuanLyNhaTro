@@ -7,11 +7,6 @@ public class ServiceFormViewModel
 {
     public int ServiceId { get; set; }
 
-    [Required(ErrorMessage = "Vui lòng nhập mã dịch vụ.")]
-    [StringLength(50, ErrorMessage = "Mã dịch vụ không được vượt quá 50 ký tự.")]
-    [Display(Name = "Mã dịch vụ")]
-    public string ServiceCode { get; set; } = string.Empty;
-
     [Required(ErrorMessage = "Vui lòng nhập tên dịch vụ.")]
     [StringLength(150, ErrorMessage = "Tên dịch vụ không được vượt quá 150 ký tự.")]
     [Display(Name = "Tên dịch vụ")]

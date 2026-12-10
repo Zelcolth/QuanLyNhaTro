@@ -17,7 +17,7 @@
 @if (Model.HasCurrentMonthInvoice)
 {
     <div class="alert alert-info" role="alert">
-        Hóa đơn tháng hiện tại đã được lập cho hợp đồng này. Dịch vụ đăng ký mới sẽ bắt đầu tính phí từ ngày <strong>@Model.EffectiveStartDate.ToString("dd/MM/yyyy")</strong> (tháng kế tiếp) và không làm thay đổi hóa đơn đã lập.
+        Phiếu báo tiền trọ tháng hiện tại đã được lập cho hợp đồng này. Dịch vụ đăng ký mới sẽ bắt đầu tính phí từ ngày <strong>@Model.EffectiveStartDate.ToString("dd/MM/yyyy")</strong> (tháng kế tiếp) và không làm thay đổi phiếu báo đã lập.
     </div>
 }
 else
@@ -57,7 +57,7 @@ else
                                     data-default-price="@service.DefaultPrice.ToString(CultureInfo.InvariantCulture)"
                                     data-default-free-quantity="@service.DefaultFreeQuantity"
                                     data-unit-name="@(service.UnitName ?? "")">
-                                @service.ServiceName (@service.ServiceCode)@(string.IsNullOrWhiteSpace(service.UnitName) ? "" : $" — {service.UnitName}") — @service.DefaultPrice.ToString("N0") đ
+                                @service.ServiceName@(string.IsNullOrWhiteSpace(service.UnitName) ? "" : $" — {service.UnitName}") — @service.DefaultPrice.ToString("N0") đ
                             </option>
                         }
                     </select>

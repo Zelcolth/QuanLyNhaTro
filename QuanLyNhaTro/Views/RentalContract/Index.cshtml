@@ -2,6 +2,14 @@
 
 @{
     ViewData["Title"] = "Quản lý hợp đồng thuê";
+    var buildingOptions = Model
+        .Select(contract => contract.Room.Building.BuildingName)
+        .Where(name => !string.IsNullOrWhiteSpace(name))
+        .Distinct()
+        .OrderBy(name => name)
+        .ToList();
+    var hasLegacyCompleted = Model.Any(contract => contract.Status == "Completed");
+    var hasLegacyCancelled = Model.Any(contract => contract.Status == "Cancelled");
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -60,6 +68,52 @@
 }
 else
 {
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body py-3">
+            <div class="row g-2 align-items-end">
+                <div class="col-12 col-md-4 col-lg-4">
+                    <label for="contractSearch" class="form-label mb-1 small fw-semibold">Tìm nhanh</label>
+                    <input id="contractSearch" type="search" class="form-control"
+                           placeholder="Mã hợp đồng, mã phòng, tên người thuê..." />
+                </div>
+                <div class="col-sm-6 col-md-4 col-lg-3">
+                    <label for="contractBuildingFilter" class="form-label mb-1 small fw-semibold">Khu nhà</label>
+                    <select id="contractBuildingFilter" class="form-select">
+                        <option value="">Tất cả khu nhà</option>
+                        @foreach (var building in buildingOptions)
+                        {
+                            <option value="@building">@building</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-sm-6 col-md-4 col-lg-3">
+                    <label for="contractStatusFilter" class="form-label mb-1 small fw-semibold">Trạng thái hợp đồng</label>
+                    <select id="contractStatusFilter" class="form-select">
+                        <option value="">Tất cả trạng thái</option>
+                        <option value="Active">Đang hiệu lực</option>
+                        <option value="Draft">Bản nháp</option>
+                        <option value="Expired">Hết hạn</option>
+                        <option value="Terminated">Đã chấm dứt</option>
+                        @if (hasLegacyCompleted)
+                        {
+                            <option value="Completed">Đã hoàn thành (hợp đồng cũ)</option>
+                        }
+                        @if (hasLegacyCancelled)
+                        {
+                            <option value="Cancelled">Đã hủy (hợp đồng cũ)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12 col-lg-2 d-flex align-items-center justify-content-lg-end gap-2">
+                    <button type="button" id="resetContractFilters" class="btn btn-outline-secondary d-none text-nowrap">Đặt lại</button>
+                </div>
+            </div>
+            <div class="d-flex justify-content-end mt-2 small">
+                <span id="contractFilterCount" class="fw-semibold text-dark text-nowrap"></span>
+            </div>
+        </div>
+    </div>
+
     <table class="table table-striped table-bordered align-middle">
             <thead class="table-light">
                 <tr>
@@ -85,17 +139,19 @@ else
                     "Cancelled" => "Đã hủy (hợp đồng cũ)",
                     _ => contract.Status
                 };
-                <tr>
+                var tenantNamesText = string.Join(", ", contract.ContractTenants
+                    .OrderByDescending(item => item.IsPrimaryTenant)
+                    .ThenBy(item => item.Tenant.FullName)
+                    .Select(item => item.Tenant.FullName
+                        + (item.IsPrimaryTenant ? " (Đại diện)" : "")
+                        + (!item.IsActive ? " (Đã rời đi)" : "")));
+                <tr data-contract-row
+                    data-building="@contract.Room.Building.BuildingName"
+                    data-status="@contract.Status"
+                    data-search-text="@($"{contract.ContractCode} {contract.Room.Building.BuildingName} {contract.Room.RoomCode} {tenantNamesText}")">
                     <td>@contract.ContractCode</td>
                     <td>@contract.Room.Building.BuildingName - @contract.Room.RoomCode</td>
-                    <td>
-                        @string.Join(", ", contract.ContractTenants
-                            .OrderByDescending(item => item.IsPrimaryTenant)
-                            .ThenBy(item => item.Tenant.FullName)
-                            .Select(item => item.Tenant.FullName
-                                + (item.IsPrimaryTenant ? " (Đại diện)" : "")
-                                + (!item.IsActive ? " (Đã rời đi)" : "")))
-                    </td>
+                    <td>@tenantNamesText</td>
                     <td>@contract.StartDate.ToString("dd/MM/yyyy") - @contract.EndDate.ToString("dd/MM/yyyy")</td>
                     <td>@contract.MonthlyRent.ToString("N0")</td>
                     <td>@statusText</td>
@@ -109,6 +165,85 @@ else
                     </td>
                 </tr>
             }
+                <tr id="noContractFilterMatchRow" class="d-none">
+                    <td colspan="7" class="text-center text-muted py-4">
+                        Không tìm thấy hợp đồng phù hợp với bộ lọc hiện tại.
+                    </td>
+                </tr>
             </tbody>
         </table>
+}
+
+@section Scripts {
+    <script>
+        (() => {
+            const contractSearch = document.getElementById("contractSearch");
+            const buildingFilter = document.getElementById("contractBuildingFilter");
+            const statusFilter = document.getElementById("contractStatusFilter");
+            const resetButton = document.getElementById("resetContractFilters");
+            const countDisplay = document.getElementById("contractFilterCount");
+            const noMatchRow = document.getElementById("noContractFilterMatchRow");
+            const rows = Array.from(document.querySelectorAll("[data-contract-row]"));
+            if (rows.length === 0) return;
+
+            function normalizeSearchText(value) {
+                return (value || "")
+                    .normalize("NFD")
+                    .replace(/[\u0300-\u036f]/g, "")
+                    .replace(/đ/g, "d")
+                    .replace(/Đ/g, "d")
+                    .toLowerCase()
+                    .trim();
+            }
+
+            rows.forEach(row => {
+                row.dataset.normalizedSearch = normalizeSearchText(row.dataset.searchText || "");
+            });
+
+            function applyContractFilters() {
+                const query = normalizeSearchText(contractSearch?.value || "");
+                const selectedBuilding = buildingFilter?.value || "";
+                const selectedStatus = statusFilter?.value || "";
+                const hasActiveFilter = query !== "" || selectedBuilding !== "" || selectedStatus !== "";
+
+                let visibleCount = 0;
+                rows.forEach(row => {
+                    const matchesQuery = query === "" || (row.dataset.normalizedSearch || "").includes(query);
+                    const matchesBuilding = selectedBuilding === "" || row.dataset.building === selectedBuilding;
+                    const matchesStatus = selectedStatus === "" || row.dataset.status === selectedStatus;
+
+                    const visible = matchesQuery && matchesBuilding && matchesStatus;
+                    row.hidden = !visible;
+                    if (visible) visibleCount++;
+                });
+
+                if (noMatchRow) {
+                    noMatchRow.classList.toggle("d-none", visibleCount > 0);
+                }
+
+                if (resetButton) {
+                    resetButton.classList.toggle("d-none", !hasActiveFilter);
+                }
+
+                if (countDisplay) {
+                    countDisplay.textContent = hasActiveFilter
+                        ? `Đang hiển thị ${visibleCount}/${rows.length} hợp đồng`
+                        : `${rows.length} hợp đồng`;
+                }
+            }
+
+            contractSearch?.addEventListener("input", applyContractFilters);
+            buildingFilter?.addEventListener("change", applyContractFilters);
+            statusFilter?.addEventListener("change", applyContractFilters);
+            resetButton?.addEventListener("click", () => {
+                if (contractSearch) contractSearch.value = "";
+                if (buildingFilter) buildingFilter.value = "";
+                if (statusFilter) statusFilter.value = "";
+                applyContractFilters();
+                contractSearch?.focus();
+            });
+
+            applyContractFilters();
+        })();
+    </script>
 }

@@ -4,10 +4,13 @@
     Layout = null;
     ViewData["Title"] = "Phiếu thu";
     var invoice = Model.Invoice;
-    var totalPaid = invoice.Receipts
+    var priorReceipts = invoice.Receipts
         .Where(item => item.ReceivedAt < Model.ReceivedAt
-            || (item.ReceivedAt == Model.ReceivedAt && item.ReceiptId <= Model.ReceiptId))
-        .Sum(item => item.Amount);
+            || (item.ReceivedAt == Model.ReceivedAt && item.ReceiptId < Model.ReceiptId))
+        .ToList();
+    var paymentSequence = priorReceipts.Count + 1;
+    var paidBeforeThisReceipt = priorReceipts.Sum(item => item.Amount);
+    var totalPaid = paidBeforeThisReceipt + Model.Amount;
     var remaining = Math.Max(invoice.TotalAmount - totalPaid, 0m);
     var isCash = Model.PaymentMethod == "Cash";
     var isBankTransfer = Model.PaymentMethod == "BankTransfer";
@@ -45,7 +48,7 @@
 <body>
     <div class="no-print text-center py-3">
         <button type="button" class="btn btn-primary" onclick="window.print()">In phiếu thu</button>
-        <a class="btn btn-outline-secondary" href="@Url.Action("Details", "Invoice", new { id = invoice.InvoiceId })">Quay lại hóa đơn</a>
+        <a class="btn btn-outline-secondary" href="@Url.Action("Details", "Invoice", new { id = invoice.InvoiceId })">Quay lại chi tiết tiền trọ</a>
     </div>
 
     <main class="invoice-paper border rounded">
@@ -55,8 +58,8 @@
                 <div class="text-muted">Ngày nhận tiền: @Model.ReceivedAt.ToString("dd/MM/yyyy")</div>
             </div>
             <div class="text-end">
-                <div><strong>Mã phiếu:</strong> @Model.ReceiptCode</div>
-                <div><strong>Mã hóa đơn:</strong> @invoice.InvoiceCode</div>
+                <div><strong>Mã phiếu thu:</strong> @Model.ReceiptCode</div>
+                <div><strong>Mã phiếu báo tiền trọ:</strong> @invoice.InvoiceCode</div>
                 <div><strong>Phương thức:</strong> @paymentMethodLabel</div>
             </div>
         </div>
@@ -87,44 +90,36 @@
                 </tr>
             </thead>
             <tbody>
-            @{
-                var paymentIndex = 0;
-            }
-            @foreach (var payment in invoice.Receipts
-                .OrderBy(item => item.ReceivedAt)
-                .ThenBy(item => item.ReceiptId))
-            {
-                paymentIndex++;
-                var paymentMethod = payment.PaymentMethod == "Cash"
-                    ? "Tiền mặt"
-                    : payment.PaymentMethod == "BankTransfer"
-                        ? "Chuyển khoản"
-                        : "Khác";
-                <tr class="@(payment.ReceiptId == Model.ReceiptId ? "table-primary" : "")">
-                    <td>Thanh toán lần @paymentIndex</td>
+                <tr>
                     <td>
-                        @payment.ReceivedAt.ToString("dd/MM/yyyy") — @payment.ReceiptCode<br />
-                        <span class="small text-muted">@paymentMethod</span>
-                        @if (payment.ReceiptId == Model.ReceiptId)
-                        {
-                            <span class="small text-muted"> (phiếu này)</span>
-                        }
+                        <div class="fw-semibold">Số tiền nhận lần này</div>
+                        <div class="small text-muted">Thanh toán lần @paymentSequence</div>
                     </td>
-                    <td class="amount">@payment.Amount.ToString("N0") đ</td>
+                    <td>
+                        Thu tiền phiếu báo @invoice.InvoiceCode (kỳ @invoice.BillingMonth.ToString("MM/yyyy"))<br />
+                        <span class="small text-muted">@Model.ReceivedAt.ToString("dd/MM/yyyy HH:mm") — @paymentMethodLabel</span>
+                    </td>
+                    <td class="amount fw-semibold">@Model.Amount.ToString("N0") đ</td>
                 </tr>
-            }
             </tbody>
             <tfoot class="table-light">
                 <tr>
-                    <th colspan="2" class="text-end">Tổng tiền hóa đơn</th>
+                    <th colspan="2" class="text-end">Tổng phải thanh toán</th>
                     <th class="amount">@invoice.TotalAmount.ToString("N0") đ</th>
                 </tr>
+                @if (paidBeforeThisReceipt > 0m)
+                {
+                    <tr>
+                        <th colspan="2" class="text-end">Đã thu các lần trước</th>
+                        <th class="amount">@paidBeforeThisReceipt.ToString("N0") đ</th>
+                    </tr>
+                }
                 <tr>
-                    <th colspan="2" class="text-end">Tổng đã thu sau phiếu này</th>
+                    <th colspan="2" class="text-end">Lũy kế đã thu đến phiếu này</th>
                     <th class="amount">@totalPaid.ToString("N0") đ</th>
                 </tr>
                 <tr>
-                    <th colspan="2" class="text-end">Còn phải thu</th>
+                    <th colspan="2" class="text-end">Còn phải thu tại thời điểm này</th>
                     <th class="amount">@remaining.ToString("N0") đ</th>
                 </tr>
             </tfoot>

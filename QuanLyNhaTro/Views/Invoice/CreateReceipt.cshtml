@@ -8,21 +8,21 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
         <h1 class="mb-1">Lập phiếu thu</h1>
-        <div class="text-muted">@Model.InvoiceCode</div>
+        <div class="text-muted">Mã phiếu báo tiền trọ: @Model.InvoiceCode</div>
     </div>
-    <a asp-action="Details" asp-route-id="@Model.InvoiceId" class="btn btn-outline-secondary">Quay lại hóa đơn</a>
+    <a asp-action="Details" asp-route-id="@Model.InvoiceId" class="btn btn-outline-secondary">Quay lại chi tiết tiền trọ</a>
 </div>
 
 <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
 
 <div class="card mb-3">
-    <div class="card-header">Thông tin hóa đơn</div>
+    <div class="card-header">Thông tin phiếu báo tiền trọ</div>
     <div class="card-body">
         <div class="row g-3">
             <div class="col-md-6"><strong>Phòng:</strong> @Model.RoomLabel</div>
             <div class="col-md-6"><strong>Người đại diện hợp đồng:</strong> @Model.TenantNames</div>
             <div class="col-md-4"><strong>Kỳ:</strong> @Model.BillingMonth.ToString("MM/yyyy")</div>
-            <div class="col-md-4"><strong>Tổng hóa đơn:</strong> @Model.TotalAmount.ToString("N0") đ</div>
+            <div class="col-md-4"><strong>Tổng phải thanh toán:</strong> @Model.TotalAmount.ToString("N0") đ</div>
             <div class="col-md-4"><strong>Đã thu:</strong> @Model.PaidAmount.ToString("N0") đ</div>
             <div class="col-12">
                 <div class="alert alert-warning mb-0">

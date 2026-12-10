@@ -34,7 +34,7 @@ public class InvoiceController : Controller
         if (period > currentMonth)
         {
             period = currentMonth;
-            TempData["ErrorMessage"] = "Chưa thể lập hóa đơn cho kỳ trong tương lai.";
+            TempData["ErrorMessage"] = "Chưa thể lập phiếu báo tiền trọ cho kỳ trong tương lai.";
         }
 
         var invoices = await _context.Invoices
@@ -112,10 +112,10 @@ public class InvoiceController : Controller
         }).ToList();
 
         using var workbook = new XLWorkbook();
-        var worksheet = workbook.Worksheets.Add("BaoCaoDoanhThu");
+        var worksheet = workbook.Worksheets.Add("BaoCaoThuTienCongNo");
         var periodLabel = period.ToString("MM/yyyy", CultureInfo.InvariantCulture);
 
-        worksheet.Cell(1, 1).Value = $"BÁO CÁO CHI TIẾT DOANH THU - THÁNG {periodLabel}";
+        worksheet.Cell(1, 1).Value = $"BÁO CÁO THU TIỀN VÀ CÔNG NỢ - THÁNG {periodLabel}";
         worksheet.Range(1, 1, 1, 18).Merge();
         worksheet.Cell(1, 1).Style.Font.Bold = true;
         worksheet.Cell(1, 1).Style.Font.FontSize = 14;
@@ -126,7 +126,7 @@ public class InvoiceController : Controller
 
         var summary = new[]
         {
-            ("Tổng giá trị hóa đơn", reportRows.Sum(row => row.Invoice.TotalAmount)),
+            ("Tổng giá trị phiếu báo tiền trọ", reportRows.Sum(row => row.Invoice.TotalAmount)),
             ("Tổng tiền đã thu", reportRows.Sum(row => row.PaidAmount)),
             ("Tổng tiền còn nợ", reportRows.Sum(row => row.RemainingAmount)),
             ("Tổng tiền điện", reportRows.Sum(row => row.Invoice.ElectricityAmount)),
@@ -145,9 +145,9 @@ public class InvoiceController : Controller
 
         var headers = new[]
         {
-            "STT", "Mã hóa đơn", "Phòng", "Người thuê", "Mã hợp đồng",
+            "STT", "Mã phiếu báo tiền trọ", "Phòng", "Người thuê", "Mã hợp đồng",
             "Từ ngày", "Đến ngày", "Tiền phòng", "Tiền điện", "Tiền nước",
-            "Tổng tiền dịch vụ", "Chi tiết dịch vụ", "Giảm trừ", "Tổng hóa đơn", "Đã thu",
+            "Tổng tiền dịch vụ", "Chi tiết dịch vụ", "Giảm trừ", "Tổng phải thanh toán", "Đã thu",
             "Còn nợ", "Trạng thái hợp đồng", "Trạng thái thanh toán"
         };
 
@@ -224,7 +224,7 @@ public class InvoiceController : Controller
 
         using var stream = new MemoryStream();
         workbook.SaveAs(stream);
-        var fileName = $"BaoCaoDoanhThu_{period:yyyyMM}.xlsx";
+        var fileName = $"BaoCaoThuTienCongNo_{period:yyyyMM}.xlsx";
         return File(
             stream.ToArray(),
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -270,7 +270,7 @@ public class InvoiceController : Controller
             await transaction.RollbackAsync();
             if (wantsJson)
             {
-                return NotFound(new { success = false, message = "Không tìm thấy hóa đơn." });
+                return NotFound(new { success = false, message = "Không tìm thấy phiếu báo tiền trọ." });
             }
 
             return NotFound();
@@ -284,7 +284,7 @@ public class InvoiceController : Controller
         if (invoice.Status == "Paid" || invoice.Receipts.Count > 0)
         {
             await transaction.RollbackAsync();
-            const string message = "Không thể sửa khoản tiền sau khi hóa đơn đã phát sinh phiếu thu.";
+            const string message = "Không thể sửa khoản tiền sau khi phiếu báo tiền trọ đã phát sinh phiếu thu.";
             if (wantsJson)
             {
                 return BadRequest(new { success = false, message });
@@ -334,7 +334,7 @@ public class InvoiceController : Controller
         {
             await _context.SaveChangesAsync();
             await transaction.CommitAsync();
-            var message = $"Đã tự động lưu thay đổi hóa đơn {invoice.InvoiceCode}.";
+            var message = $"Đã tự động lưu thay đổi phiếu báo tiền trọ {invoice.InvoiceCode}.";
 
             if (wantsJson)
             {
@@ -370,14 +370,14 @@ public class InvoiceController : Controller
     {
         if (!TryParseBillingMonth(billingMonth, out var period))
         {
-            TempData["ErrorMessage"] = "Vui lòng chọn kỳ hóa đơn hợp lệ.";
+            TempData["ErrorMessage"] = "Vui lòng chọn kỳ thanh toán hợp lệ.";
             return RedirectToAction(nameof(Index));
         }
 
         var currentMonth = CurrentMonth();
         if (period > currentMonth)
         {
-            TempData["ErrorMessage"] = "Chưa thể lập hóa đơn cho kỳ trong tương lai.";
+            TempData["ErrorMessage"] = "Chưa thể lập phiếu báo tiền trọ cho kỳ trong tương lai.";
             return RedirectToAction(nameof(Index), new
             {
                 billingMonth = currentMonth.ToString("yyyy-MM", CultureInfo.InvariantCulture)
@@ -453,7 +453,7 @@ public class InvoiceController : Controller
                 if (existingInvoices.Select(invoice => invoice.ElectricityUnitPrice).Distinct().Count() > 1
                     || existingInvoices.Select(invoice => invoice.WaterUnitPrice).Distinct().Count() > 1)
                 {
-                    legacyPriceWarning = $"Kỳ {period:MM/yyyy} đã có hóa đơn với đơn giá điện hoặc nước không đồng nhất. Hệ thống dùng mức xuất hiện nhiều nhất làm bộ giá tham chiếu cho hóa đơn còn thiếu; vui lòng kiểm tra hóa đơn cũ.";
+                    legacyPriceWarning = $"Kỳ {period:MM/yyyy} đã có phiếu báo tiền trọ với đơn giá điện hoặc nước không đồng nhất. Hệ thống dùng mức xuất hiện nhiều nhất làm bộ giá tham chiếu cho phiếu báo còn thiếu; vui lòng kiểm tra lại phiếu báo cũ.";
                 }
             }
             else if (currentConfig is not null
@@ -466,7 +466,7 @@ public class InvoiceController : Controller
             else
             {
                 await transaction.RollbackAsync();
-                TempData["ErrorMessage"] = "Chưa có cấu hình đơn giá điện, nước. Hãy cập nhật đơn giá tại mục Quản lý dịch vụ trước khi lập hóa đơn.";
+                TempData["ErrorMessage"] = "Chưa có cấu hình đơn giá điện, nước. Hãy cập nhật đơn giá tại mục Quản lý dịch vụ trước khi lập phiếu báo tiền trọ.";
                 return RedirectToAction(nameof(Index), new
                 {
                     billingMonth = period.ToString("yyyy-MM", CultureInfo.InvariantCulture)
@@ -649,7 +649,7 @@ public class InvoiceController : Controller
             var waterConsumption = currentWater - previousWater;
             if (electricityConsumption < 0m || waterConsumption < 0m)
             {
-                errors.Add($"{roomLabel}: chỉ số điện hoặc nước cuối kỳ nhỏ hơn chỉ số đầu kỳ; chưa thể lập hóa đơn.");
+                errors.Add($"{roomLabel}: chỉ số điện hoặc nước cuối kỳ nhỏ hơn chỉ số đầu kỳ; chưa thể lập phiếu báo tiền trọ.");
                 continue;
             }
 
@@ -769,7 +769,7 @@ public class InvoiceController : Controller
             catch (Exception exception) when (exception is DbUpdateException or SqlException)
             {
                 await transaction.RollbackAsync();
-                TempData["ErrorMessage"] = "Không thể lưu hóa đơn hoặc bộ đơn giá của kỳ. Có thể dữ liệu đã được thay đổi hoặc hóa đơn đã được lập ở phiên khác; hãy tải lại trang và kiểm tra.";
+                TempData["ErrorMessage"] = "Không thể lưu phiếu báo tiền trọ hoặc bộ đơn giá của kỳ. Có thể dữ liệu đã được thay đổi hoặc phiếu báo đã được lập ở phiên khác; hãy tải lại trang và kiểm tra.";
                 return RedirectToAction(nameof(Index), new
                 {
                     billingMonth = period.ToString("yyyy-MM", CultureInfo.InvariantCulture)
@@ -783,18 +783,18 @@ public class InvoiceController : Controller
 
         if (newInvoices.Count > 0)
         {
-            TempData["SuccessMessage"] = $"Đã lập {newInvoices.Count} hóa đơn cho kỳ {period:MM/yyyy}. Tổng giá trị: {newInvoices.Sum(invoice => invoice.TotalAmount):N0} VNĐ."
-                + (alreadyCreatedCount > 0 ? $" Bỏ qua {alreadyCreatedCount} hóa đơn đã tồn tại." : string.Empty)
-                + (repairedTenantSnapshotCount > 0 ? $" Đã bổ sung thông tin người thuê cho {repairedTenantSnapshotCount} hóa đơn đã có." : string.Empty);
+            TempData["SuccessMessage"] = $"Đã lập {newInvoices.Count} phiếu báo tiền trọ cho kỳ {period:MM/yyyy}. Tổng giá trị: {newInvoices.Sum(invoice => invoice.TotalAmount):N0} VNĐ."
+                + (alreadyCreatedCount > 0 ? $" Bỏ qua {alreadyCreatedCount} phiếu báo đã tồn tại." : string.Empty)
+                + (repairedTenantSnapshotCount > 0 ? $" Đã bổ sung thông tin người thuê cho {repairedTenantSnapshotCount} phiếu báo đã có." : string.Empty);
         }
         else if (alreadyCreatedCount > 0 && errors.Count == 0)
         {
-            TempData["SuccessMessage"] = $"Các hóa đơn hợp lệ cho kỳ {period:MM/yyyy} đã tồn tại; không phát sinh hóa đơn trùng."
-                + (repairedTenantSnapshotCount > 0 ? $" Đã bổ sung thông tin người thuê cho {repairedTenantSnapshotCount} hóa đơn." : string.Empty);
+            TempData["SuccessMessage"] = $"Các phiếu báo tiền trọ hợp lệ cho kỳ {period:MM/yyyy} đã tồn tại; không phát sinh phiếu báo trùng."
+                + (repairedTenantSnapshotCount > 0 ? $" Đã bổ sung thông tin người thuê cho {repairedTenantSnapshotCount} phiếu báo." : string.Empty);
         }
         else
         {
-            TempData["ErrorMessage"] = "Không tạo được hóa đơn mới cho kỳ này.";
+            TempData["ErrorMessage"] = "Không tạo được phiếu báo tiền trọ mới cho kỳ này.";
         }
 
         var generationWarnings = new List<string>();
@@ -837,7 +837,7 @@ public class InvoiceController : Controller
         var remainingAmount = Math.Max(invoice.TotalAmount - paidAmount, 0m);
         if (remainingAmount <= 0m)
         {
-            TempData["ErrorMessage"] = "Hóa đơn này đã được thanh toán đủ.";
+            TempData["ErrorMessage"] = "Phiếu báo tiền trọ này đã được thanh toán đủ.";
             return RedirectToAction(nameof(Details), new { id = invoiceId });
         }
 
@@ -889,7 +889,7 @@ public class InvoiceController : Controller
         if (remainingAmount <= 0m)
         {
             await transaction.RollbackAsync();
-            TempData["ErrorMessage"] = "Hóa đơn này đã được thanh toán đủ.";
+            TempData["ErrorMessage"] = "Phiếu báo tiền trọ này đã được thanh toán đủ.";
             return RedirectToAction(nameof(Details), new { id = invoice.InvoiceId });
         }
 
@@ -910,7 +910,7 @@ public class InvoiceController : Controller
 
         if (model.Amount > remainingAmount)
         {
-            ModelState.AddModelError(nameof(model.Amount), "Số tiền nhận không được vượt quá số tiền hóa đơn còn nợ.");
+            ModelState.AddModelError(nameof(model.Amount), "Số tiền nhận không được vượt quá số tiền còn nợ của phiếu báo tiền trọ.");
         }
 
         if (!ModelState.IsValid)
@@ -998,14 +998,14 @@ public class InvoiceController : Controller
         var rawMonth = !string.IsNullOrWhiteSpace(month) ? month : billingMonth;
         if (!TryParseBillingMonth(rawMonth, out var period))
         {
-            TempData["ErrorMessage"] = "Vui lòng chọn kỳ hóa đơn hợp lệ để in.";
+            TempData["ErrorMessage"] = "Vui lòng chọn kỳ thanh toán hợp lệ để in.";
             return RedirectToAction(nameof(Index));
         }
 
         var currentMonth = CurrentMonth();
         if (period > currentMonth)
         {
-            TempData["ErrorMessage"] = "Chưa có hóa đơn cho kỳ trong tương lai.";
+            TempData["ErrorMessage"] = "Chưa có phiếu báo tiền trọ cho kỳ trong tương lai.";
             return RedirectToAction(nameof(Index), new
             {
                 billingMonth = currentMonth.ToString("yyyy-MM", CultureInfo.InvariantCulture)
@@ -1025,7 +1025,7 @@ public class InvoiceController : Controller
 
         if (invoices.Count == 0)
         {
-            TempData["ErrorMessage"] = $"Chưa có hóa đơn nào trong kỳ {period:MM/yyyy} để in.";
+            TempData["ErrorMessage"] = $"Chưa có phiếu báo tiền trọ nào trong kỳ {period:MM/yyyy} để in.";
             return RedirectToAction(nameof(Index), new
             {
                 billingMonth = period.ToString("yyyy-MM", CultureInfo.InvariantCulture)

@@ -74,20 +74,20 @@
             </thead>
             <tbody>
                 <tr><td>Tiền đặt cọc</td><td>Khoản tiền đặt cọc theo hợp đồng</td><td class="amount">@Model.DepositAmount.ToString("N0") đ</td></tr>
-                <tr><td>Công nợ hóa đơn</td><td>Công nợ chưa thanh toán</td><td class="amount">@Model.OutstandingInvoiceAmount.ToString("N0") đ</td></tr>
-                <tr><td>Tiền điện đối chiếu</td><td>@Model.PreviousElectricityReading.ToString("N2") → @Model.FinalElectricityReading.ToString("N2") kWh (@(Model.HasCurrentMonthInvoice ? "đã tính trong hóa đơn" : "sẽ tính trong hóa đơn"))</td><td class="amount">@Model.ElectricityAmount.ToString("N0") đ</td></tr>
-                <tr><td>Tiền nước đối chiếu</td><td>@Model.PreviousWaterReading.ToString("N2") → @Model.FinalWaterReading.ToString("N2") m³ (@(Model.HasCurrentMonthInvoice ? "đã tính trong hóa đơn" : "sẽ tính trong hóa đơn"))</td><td class="amount">@Model.WaterAmount.ToString("N0") đ</td></tr>
+                <tr><td>Công nợ tiền trọ</td><td>Công nợ tiền trọ chưa thanh toán</td><td class="amount">@Model.OutstandingInvoiceAmount.ToString("N0") đ</td></tr>
+                <tr><td>Tiền điện đối chiếu</td><td>@Model.PreviousElectricityReading.ToString("N2") → @Model.FinalElectricityReading.ToString("N2") kWh (@(Model.HasCurrentMonthInvoice ? "đã tính trong phiếu báo" : "sẽ tính trong phiếu báo"))</td><td class="amount">@Model.ElectricityAmount.ToString("N0") đ</td></tr>
+                <tr><td>Tiền nước đối chiếu</td><td>@Model.PreviousWaterReading.ToString("N2") → @Model.FinalWaterReading.ToString("N2") m³ (@(Model.HasCurrentMonthInvoice ? "đã tính trong phiếu báo" : "sẽ tính trong phiếu báo"))</td><td class="amount">@Model.WaterAmount.ToString("N0") đ</td></tr>
                 <tr>
                     <td>Dịch vụ định kỳ</td>
-                    <td>@(Model.HasCurrentMonthInvoice ? "Tổng phí dịch vụ định kỳ đã tính trong hóa đơn tháng trả phòng" : "Sẽ tính trong hóa đơn tháng trả phòng")</td>
+                    <td>@(Model.HasCurrentMonthInvoice ? "Tổng phí dịch vụ định kỳ đã tính trong phiếu báo tiền trọ tháng trả phòng" : "Sẽ tính trong phiếu báo tiền trọ tháng trả phòng")</td>
                     <td class="amount">@(Model.HasCurrentMonthInvoice ? $"{(Model.MoveOutInvoiceServiceAmount ?? 0m):N0} đ" : "—")</td>
                 </tr>
                 <tr>
-                    <td>Điều chỉnh hóa đơn tháng trả phòng</td>
+                    <td>Điều chỉnh tiền trọ tháng trả phòng</td>
                     <td>
                         @if (!string.IsNullOrWhiteSpace(Model.MoveOutInvoiceCode) && Model.MoveOutInvoiceTotalAmount.HasValue)
                         {
-                            <span>Hóa đơn @Model.MoveOutInvoiceCode (@Model.MoveOutInvoiceStartDate?.ToString("dd/MM") – @Model.MoveOutInvoiceEndDate?.ToString("dd/MM/yyyy")): @Model.MoveOutInvoiceTotalAmount.Value.ToString("N0") đ; thực tế (@Model.ExpectedMoveOutStartDate?.ToString("dd/MM") – @Model.MoveOutDate.ToString("dd/MM/yyyy")): @Model.ExpectedMoveOutMonthTotal?.ToString("N0") đ</span>
+                            <span>Phiếu báo @Model.MoveOutInvoiceCode (@Model.MoveOutInvoiceStartDate?.ToString("dd/MM") – @Model.MoveOutInvoiceEndDate?.ToString("dd/MM/yyyy")): @Model.MoveOutInvoiceTotalAmount.Value.ToString("N0") đ; thực tế (@Model.ExpectedMoveOutStartDate?.ToString("dd/MM") – @Model.MoveOutDate.ToString("dd/MM/yyyy")): @Model.ExpectedMoveOutMonthTotal?.ToString("N0") đ</span>
                             if (Model.InvoiceAdjustmentAmount < 0)
                             {
                                 <span> (hoàn lại)</span>
@@ -112,11 +112,11 @@
                 <tr><th colspan="2" class="text-end">Tổng các khoản khấu trừ</th><th class="amount">@Model.TotalPositiveDeductions.ToString("N0") đ</th></tr>
                 @if (Model.InvoiceRefundCredit > 0)
                 {
-                    <tr><th colspan="2" class="text-end">Hoàn lại do điều chỉnh hóa đơn</th><th class="amount">+@Model.InvoiceRefundCredit.ToString("N0") đ</th></tr>
+                    <tr><th colspan="2" class="text-end">Hoàn lại do điều chỉnh tiền trọ</th><th class="amount">+@Model.InvoiceRefundCredit.ToString("N0") đ</th></tr>
                 }
                 <tr>
                     <th colspan="2" class="text-end">
-                        @(Model.InvoiceRefundCredit > 0 ? "Tổng tiền hoàn trả cho người thuê (cọc + hoàn hóa đơn − khấu trừ)" : "Tiền cọc được hoàn trả")
+                        @(Model.InvoiceRefundCredit > 0 ? "Tổng tiền hoàn trả cho người thuê (cọc + hoàn tiền trọ − khấu trừ)" : "Tiền cọc được hoàn trả")
                     </th>
                     <th class="amount">@Model.RefundAmount.ToString("N0") đ</th>
                 </tr>
@@ -132,11 +132,11 @@
         <div class="alert alert-light border mt-4 mb-0">
             @if (!Model.HasCurrentMonthInvoice)
             {
-                <span>Tiền phòng, điện nước và dịch vụ định kỳ tháng trả phòng sẽ được đưa vào hóa đơn.</span>
+                <span>Tiền phòng, điện nước và dịch vụ định kỳ tháng trả phòng sẽ được đưa vào phiếu báo tiền trọ.</span>
             }
             else
             {
-                <span>Tiền phòng, điện nước và dịch vụ định kỳ tháng trả phòng đã được đối soát qua hóa đơn.</span>
+                <span>Tiền phòng, điện nước và dịch vụ định kỳ tháng trả phòng đã được đối soát qua phiếu báo tiền trọ.</span>
             }
             Phiếu này không thay thế chứng từ xác nhận giao dịch hoàn tiền hoặc thu thêm.
         </div>

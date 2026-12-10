@@ -8,6 +8,13 @@ public sealed class InvoiceIndexViewModel
     public string PreviousMonthLabel { get; init; } = string.Empty;
     public List<InvoiceItemViewModel> Invoices { get; init; } = new();
 
+    public List<string> BuildingOptions => Invoices
+        .Select(invoice => invoice.BuildingName)
+        .Where(name => !string.IsNullOrWhiteSpace(name))
+        .Distinct()
+        .OrderBy(name => name)
+        .ToList();
+
     public List<string> RoomOptions => Invoices
         .Select(invoice => invoice.RoomLabel)
         .Where(label => !string.IsNullOrWhiteSpace(label))

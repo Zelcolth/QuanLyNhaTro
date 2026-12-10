@@ -7,6 +7,7 @@ public sealed class InvoiceItemViewModel
     public int InvoiceId { get; init; }
     public int ContractId { get; init; }
     public string InvoiceCode { get; init; } = string.Empty;
+    public string BuildingName { get; init; } = string.Empty;
     public string RoomLabel { get; init; } = string.Empty;
     public string TenantName { get; init; } = string.Empty;
     public string Status { get; init; } = "Unpaid";
@@ -93,11 +94,21 @@ public sealed class InvoiceItemViewModel
             "; ",
             orderedServices.Select(item => $"{item.ServiceNameSnapshot}: {item.Amount:N0} đ"));
 
+        var buildingName = invoice.Contract?.Room?.Building?.BuildingName?.Trim();
+        if (string.IsNullOrWhiteSpace(buildingName))
+        {
+            var separatorIndex = invoice.RoomLabelSnapshot.IndexOf(" - ", StringComparison.Ordinal);
+            buildingName = separatorIndex > 0
+                ? invoice.RoomLabelSnapshot[..separatorIndex].Trim()
+                : string.Empty;
+        }
+
         return new InvoiceItemViewModel
         {
             InvoiceId = invoice.InvoiceId,
             ContractId = invoice.ContractId,
             InvoiceCode = invoice.InvoiceCode,
+            BuildingName = buildingName,
             RoomLabel = invoice.RoomLabelSnapshot,
             TenantName = invoice.TenantNamesSnapshot
                 .Split(", ", StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)

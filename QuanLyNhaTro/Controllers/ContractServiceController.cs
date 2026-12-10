@@ -152,7 +152,7 @@ public class ContractServiceController : Controller
             await transaction.CommitAsync();
 
             TempData["SuccessMessage"] = hasCurrentMonthInvoice
-                ? $"Đã đăng ký dịch vụ \"{service.ServiceName}\" bắt đầu từ {startDate:dd/MM/yyyy} (do hóa đơn tháng {currentMonth:MM/yyyy} đã được lập)."
+                ? $"Đã đăng ký dịch vụ \"{service.ServiceName}\" bắt đầu từ {startDate:dd/MM/yyyy} (do phiếu báo tiền trọ tháng {currentMonth:MM/yyyy} đã được lập)."
                 : $"Đã đăng ký dịch vụ \"{service.ServiceName}\" bắt đầu từ {startDate:dd/MM/yyyy} (tính đủ phí tháng {currentMonth:MM/yyyy}).";
 
             return RedirectToAction("Details", "RentalContract", new { id = contract.ContractId });
@@ -214,7 +214,7 @@ public class ContractServiceController : Controller
 
             if (isInvoiced)
             {
-                TempData["ErrorMessage"] = "Không thể điều chỉnh bản đăng ký dịch vụ này vì đã có hóa đơn tham chiếu.";
+                TempData["ErrorMessage"] = "Không thể điều chỉnh bản đăng ký dịch vụ này vì đã có phiếu báo tiền trọ tham chiếu.";
                 return RedirectToAction("Details", "RentalContract", new { id = record.ContractId });
             }
 
@@ -241,7 +241,7 @@ public class ContractServiceController : Controller
 
                 if (isFutureInvoiced)
                 {
-                    TempData["ErrorMessage"] = "Không thể điều chỉnh bản đăng ký kỳ sau vì đã có hóa đơn tham chiếu.";
+                    TempData["ErrorMessage"] = "Không thể điều chỉnh bản đăng ký kỳ sau vì đã có phiếu báo tiền trọ tham chiếu.";
                     return RedirectToAction("Details", "RentalContract", new { id = record.ContractId });
                 }
 
@@ -351,7 +351,7 @@ public class ContractServiceController : Controller
                 if (isInvoiced)
                 {
                     await transaction.RollbackAsync();
-                    TempData["ErrorMessage"] = "Không thể điều chỉnh bản đăng ký dịch vụ này vì đã có hóa đơn tham chiếu.";
+                    TempData["ErrorMessage"] = "Không thể điều chỉnh bản đăng ký dịch vụ này vì đã có phiếu báo tiền trọ tham chiếu.";
                     return RedirectToAction("Details", "RentalContract", new { id = record.ContractId });
                 }
 
@@ -412,7 +412,7 @@ public class ContractServiceController : Controller
                 if (isFutureInvoiced)
                 {
                     await transaction.RollbackAsync();
-                    TempData["ErrorMessage"] = "Không thể điều chỉnh bản đăng ký kỳ sau vì đã có hóa đơn tham chiếu.";
+                    TempData["ErrorMessage"] = "Không thể điều chỉnh bản đăng ký kỳ sau vì đã có phiếu báo tiền trọ tham chiếu.";
                     return RedirectToAction("Details", "RentalContract", new { id = record.ContractId });
                 }
 
@@ -554,7 +554,7 @@ public class ContractServiceController : Controller
                 if (isInvoiced)
                 {
                     await transaction.RollbackAsync();
-                    TempData["ErrorMessage"] = "Không thể hủy bản đăng ký dịch vụ này vì đã có hóa đơn tham chiếu.";
+                    TempData["ErrorMessage"] = "Không thể hủy bản đăng ký dịch vụ này vì đã có phiếu báo tiền trọ tham chiếu.";
                     return RedirectToAction("Details", "RentalContract", new { id = target.ContractId });
                 }
 
@@ -632,7 +632,7 @@ public class ContractServiceController : Controller
                 {
                     await transaction.RollbackAsync();
                     TempData["ErrorMessage"] =
-                        "Không thể ngừng dịch vụ vì bản đăng ký kỳ sau đã có hóa đơn tham chiếu.";
+                        "Không thể ngừng dịch vụ vì bản đăng ký kỳ sau đã có phiếu báo tiền trọ tham chiếu.";
                     return RedirectToAction("Details", "RentalContract", new { id = target.ContractId });
                 }
 
@@ -693,7 +693,7 @@ public class ContractServiceController : Controller
             .Where(service => service.IsActive)
             .OrderByDescending(service => service.IsMandatory)
             .ThenBy(service => service.ServiceName)
-            .ThenBy(service => service.ServiceCode)
+            .ThenBy(service => service.ServiceId)
             .ToListAsync();
 
         return activeServices
@@ -701,7 +701,6 @@ public class ContractServiceController : Controller
             .Select(service => new ServiceOptionViewModel
             {
                 ServiceId = service.ServiceId,
-                ServiceCode = service.ServiceCode,
                 ServiceName = service.ServiceName,
                 UnitName = service.UnitName,
                 DefaultPrice = service.DefaultPrice,

@@ -308,10 +308,6 @@ public class ApplicationDbContext : DbContext
                 table.HasCheckConstraint("CK_Services_DefaultFreeQuantity", "[DefaultFreeQuantity] >= 0");
             });
 
-            entity.Property(service => service.ServiceCode)
-                .HasMaxLength(50)
-                .IsRequired();
-
             entity.Property(service => service.ServiceName)
                 .HasMaxLength(150)
                 .IsRequired();
@@ -334,9 +330,6 @@ public class ApplicationDbContext : DbContext
 
             entity.Property(service => service.Description)
                 .HasMaxLength(500);
-
-            entity.HasIndex(service => service.ServiceCode)
-                .IsUnique();
         });
 
         modelBuilder.Entity<ContractService>(entity =>

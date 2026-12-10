@@ -1,7 +1,7 @@
 @model QuanLyNhaTro.Models.Invoice
 
 @{
-    ViewData["Title"] = "Chi tiết hóa đơn";
+    ViewData["Title"] = "Chi tiết tiền trọ";
     var paidAmount = Model.Receipts.Sum(receipt => receipt.Amount);
     var isLegacyPaid = paidAmount == 0m && Model.Status == "Paid";
     if (isLegacyPaid)
@@ -22,12 +22,12 @@
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
-        <h1 class="mb-1">Chi tiết hóa đơn</h1>
-        <div class="text-muted">@Model.InvoiceCode</div>
+        <h1 class="mb-1">Chi tiết tiền trọ</h1>
+        <div class="text-muted">Mã phiếu: @Model.InvoiceCode</div>
     </div>
     <div class="d-flex flex-wrap gap-2">
         <a asp-action="PrintInvoice" asp-route-id="@Model.InvoiceId"
-           target="_blank" rel="noopener" class="btn btn-primary">In hóa đơn</a>
+           target="_blank" rel="noopener" class="btn btn-primary">In phiếu báo tiền trọ</a>
         @if (!isPaid)
         {
             <a asp-action="CreateReceipt" asp-route-invoiceId="@Model.InvoiceId" class="btn btn-success">Ghi nhận thu tiền</a>
@@ -38,10 +38,10 @@
 </div>
 
 <div class="card mb-3">
-    <div class="card-header">Thông tin hóa đơn</div>
+    <div class="card-header">Thông tin phiếu báo tiền trọ</div>
     <div class="card-body">
         <div class="row g-3">
-            <div class="col-md-4"><strong>Kỳ hóa đơn:</strong> @Model.BillingMonth.ToString("MM/yyyy")</div>
+            <div class="col-md-4"><strong>Kỳ thanh toán:</strong> @Model.BillingMonth.ToString("MM/yyyy")</div>
             <div class="col-md-8"><strong>Thời gian tính tiền:</strong> @((Model.BillingStartDate ?? Model.BillingMonth).ToString("dd/MM/yyyy")) – @((Model.BillingEndDate ?? Model.BillingMonth.AddMonths(1).AddDays(-1)).ToString("dd/MM/yyyy"))</div>
             <div class="col-md-4"><strong>Ngày lập:</strong> @Model.IssuedAt.ToString("dd/MM/yyyy HH:mm")</div>
             <div class="col-md-4">
@@ -110,7 +110,7 @@
             <tr><th>Khoản thu</th><th>Diễn giải</th><th class="text-end">Thành tiền</th></tr>
         </thead>
         <tbody>
-            <tr><td>Tiền thuê phòng</td><td>Giá thuê theo hóa đơn</td><td class="text-end">@Model.RentAmount.ToString("N0") đ</td></tr>
+            <tr><td>Tiền thuê phòng</td><td>Giá thuê theo hợp đồng</td><td class="text-end">@Model.RentAmount.ToString("N0") đ</td></tr>
             <tr>
                 <td>Tiền điện</td>
                 <td>Chỉ số @Model.PreviousElectricityReading.ToString("N2") → @Model.CurrentElectricityReading.ToString("N2") kWh; dùng @Model.ElectricityConsumption.ToString("N2") kWh × @Model.ElectricityUnitPrice.ToString("N0") đ/kWh</td>
@@ -172,11 +172,11 @@
             <div class="p-3 text-muted">
                 @if (isLegacyPaid)
                 {
-                    <span>Hóa đơn đã được đánh dấu đã thu trước khi chức năng phiếu thu được bổ sung; hệ thống không có dữ liệu chi tiết lần nhận tiền cũ.</span>
+                    <span>Phiếu báo tiền trọ đã được đánh dấu đã thu trước khi chức năng phiếu thu được bổ sung; hệ thống không có dữ liệu chi tiết lần nhận tiền cũ.</span>
                 }
                 else
                 {
-                    <span>Chưa phát sinh phiếu thu cho hóa đơn này.</span>
+                    <span>Chưa phát sinh phiếu thu cho phiếu báo tiền trọ này.</span>
                 }
             </div>
         }
@@ -211,5 +211,5 @@
 
 @if (!string.IsNullOrWhiteSpace(Model.Notes))
 {
-    <div class="alert alert-secondary mt-3"><strong>Ghi chú hóa đơn:</strong> @Model.Notes</div>
+    <div class="alert alert-secondary mt-3"><strong>Ghi chú phiếu báo:</strong> @Model.Notes</div>
 }

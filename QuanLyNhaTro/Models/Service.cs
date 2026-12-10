@@ -7,10 +7,6 @@ public class Service
     [Key]
     public int ServiceId { get; set; }
 
-    [Required(ErrorMessage = "Mã dịch vụ không được để trống.")]
-    [StringLength(50, ErrorMessage = "Mã dịch vụ không được vượt quá 50 ký tự.")]
-    public string ServiceCode { get; set; } = string.Empty;
-
     [Required(ErrorMessage = "Tên dịch vụ không được để trống.")]
     [StringLength(150, ErrorMessage = "Tên dịch vụ không được vượt quá 150 ký tự.")]
     public string ServiceName { get; set; } = string.Empty;
